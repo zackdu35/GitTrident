@@ -1,6 +1,6 @@
 [package]
 name = "git-trident"
-version = "0.1.0"
+version = "0.1.1"
 description = "Fast, free Git GUI client in Rust with tab groups and multi-rail commit graph"
 authors = ["Zaccharie Bouvy"]
 edition = "2021"
