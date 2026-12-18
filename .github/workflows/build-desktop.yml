@@ -49,7 +49,10 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Run Rust unit tests
+      - name: Run frontend unit tests
+        run: npm test
+
+      - name: Run Rust unit & integration tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build Tauri Desktop App (macOS .dmg/.app & Windows .exe/.msi)
