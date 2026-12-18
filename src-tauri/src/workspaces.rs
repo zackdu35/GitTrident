@@ -67,18 +67,21 @@ fn default_workspace_state() -> WorkspaceState {
             name: "Personal".to_string(),
             color: "#15a0bf".to_string(),
             icon: Some("user".to_string()),
+            github_account: None,
         },
         TabGroup {
             id: pro_id,
             name: "Work".to_string(),
             color: "#9642c8".to_string(),
             icon: Some("briefcase".to_string()),
+            github_account: None,
         },
         TabGroup {
             id: labo_id,
             name: "Open Source".to_string(),
             color: "#2e9c74".to_string(),
             icon: Some("sparkles".to_string()),
+            github_account: None,
         },
     ];
 
@@ -121,6 +124,9 @@ fn default_workspace_state() -> WorkspaceState {
         active_tab_id,
         recent_repos,
         github_pat: None,
+        github_accounts: Vec::new(),
+        active_github_username: None,
+        github_oauth_client_id: None,
     }
 }
 

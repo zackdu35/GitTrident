@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Mutex;
 
+use base64::Engine;
 use git2::Repository;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
@@ -82,9 +83,30 @@ pub fn enriched_path_env() -> OsString {
 }
 
 pub async fn run_git(repo_path: &str, args: &[&str]) -> Result<String, String> {
+    run_git_with_github_token(repo_path, args, None).await
+}
+
+/// Runs a git CLI command, optionally injecting a GitHub HTTPS Bearer/Basic auth header
+/// scoped strictly to `https://github.com/` via transient `GIT_CONFIG_*` env vars.
+/// Never writes tokens to `.git/config`, never exposes tokens in CLI argv, and leaves SSH untouched.
+pub async fn run_git_with_github_token(
+    repo_path: &str,
+    args: &[&str],
+    github_token: Option<&str>,
+) -> Result<String, String> {
     let mut cmd = Command::new("git");
     cmd.args(args).current_dir(repo_path);
     configure_cli_command(&mut cmd);
+
+    if let Some(tok) = github_token.map(str::trim).filter(|s| !s.is_empty()) {
+        let basic =
+            base64::engine::general_purpose::STANDARD.encode(format!("x-access-token:{tok}"));
+        cmd.env("GIT_CONFIG_COUNT", "2")
+            .env("GIT_CONFIG_KEY_0", "credential.https://github.com.helper")
+            .env("GIT_CONFIG_VALUE_0", "")
+            .env("GIT_CONFIG_KEY_1", "http.https://github.com/.extraHeader")
+            .env("GIT_CONFIG_VALUE_1", format!("Authorization: Basic {basic}"));
+    }
 
     let output = cmd
         .output()

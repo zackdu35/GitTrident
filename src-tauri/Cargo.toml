@@ -25,4 +25,5 @@ notify = "8"
 dirs = "6"
 uuid = { version = "1", features = ["v4", "serde"] }
 md5 = "0.7"
+base64 = "0.22"
 thiserror = "2"

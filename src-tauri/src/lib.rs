@@ -6,25 +6,29 @@ pub mod models;
 pub mod watcher;
 pub mod workspaces;
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, State};
 use uuid::Uuid;
 
-use crate::git_engine::{load_commit_detail, load_file_diff, load_repo_snapshot};
+use crate::git_engine::{
+    load_commit_detail, load_file_diff, load_repo_snapshot, parse_github_slug,
+};
 use crate::git_ops::{
-    append_to_gitignore, current_head_ref_or_sha, current_head_sha, discard_all_working_changes,
-    discard_working_files, execute_redo, execute_undo, open_file_in_os_default, open_in_terminal,
-    reveal_file_in_file_manager, run_git, run_git_with_stdin, UndoActionKind, UndoManager,
-    UndoRecord,
+    append_to_gitignore, configure_cli_command, current_head_ref_or_sha, current_head_sha,
+    discard_all_working_changes, discard_working_files, execute_redo, execute_undo,
+    open_file_in_os_default, open_in_terminal, reveal_file_in_file_manager, run_git,
+    run_git_with_github_token, run_git_with_stdin, UndoActionKind, UndoManager, UndoRecord,
 };
 use crate::github::{
-    check_github_auth, clone_repository, create_github_pull_request, fetch_repo_pull_requests,
-    fetch_user_repos,
+    check_github_auth, clone_repository, create_github_pull_request, fetch_github_profile,
+    fetch_repo_pull_requests, fetch_user_repos, resolve_github_token_for_context,
+    start_browser_login, BrowserAuthManager,
 };
 use crate::models::{
-    CommitDetail, FileDiff, GitHubAuthStatus, GitHubPullRequest, GitHubRepoItem, RepoSnapshot,
-    RepoTab, TabGroup, WorkspaceState,
+    CommitDetail, FileDiff, GitHubAuthStatus, GitHubBrowserAuthPoll, GitHubBrowserAuthStart,
+    GitHubPullRequest, GitHubRepoItem, RepoSnapshot, RepoTab, SavedGitHubAccount, TabGroup,
+    WorkspaceState,
 };
 use crate::watcher::RepoWatcherManager;
 use crate::workspaces::{
@@ -33,9 +37,10 @@ use crate::workspaces::{
 };
 
 pub struct AppState {
-    pub workspace: Mutex<WorkspaceState>,
+    pub workspace: Arc<Mutex<WorkspaceState>>,
     pub undo: UndoManager,
     pub watcher: RepoWatcherManager,
+    pub browser_auth: BrowserAuthManager,
 }
 
 // ---------------------------------------------------------------------------
@@ -66,6 +71,7 @@ fn create_tab_group(
         name: name.trim().to_string(),
         color,
         icon: None,
+        github_account: None,
     });
     guard.active_group_id = id.clone();
     guard.active_tab_id = guard
@@ -238,12 +244,115 @@ fn close_repo_tab(tab_id: String, state: State<'_, AppState>) -> Result<Workspac
 }
 
 #[tauri::command]
+fn set_group_github_account(
+    group_id: String,
+    username: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<WorkspaceState, String> {
+    let mut guard = state.workspace.lock().map_err(|e| e.to_string())?;
+    if let Some(g) = guard.groups.iter_mut().find(|g| g.id == group_id) {
+        g.github_account = username.and_then(|s| {
+            let t = s.trim().to_string();
+            if t.is_empty() {
+                None
+            } else {
+                Some(t)
+            }
+        });
+    }
+    save_workspace_state(&guard)?;
+    Ok(guard.clone())
+}
+
+#[tauri::command]
 fn save_github_pat(
     pat: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<WorkspaceState, String> {
     let mut guard = state.workspace.lock().map_err(|e| e.to_string())?;
     guard.github_pat = pat.and_then(|s| {
+        let t = s.trim().to_string();
+        if t.is_empty() {
+            None
+        } else {
+            Some(t)
+        }
+    });
+    save_workspace_state(&guard)?;
+    Ok(guard.clone())
+}
+
+#[tauri::command]
+async fn add_github_pat_account(
+    pat: String,
+    state: State<'_, AppState>,
+) -> Result<WorkspaceState, String> {
+    let trimmed = pat.trim().to_string();
+    if trimmed.is_empty() {
+        return Err("Personal Access Token cannot be empty.".to_string());
+    }
+    let profile = fetch_github_profile(&trimmed).await?;
+    let mut guard = state.workspace.lock().map_err(|e| e.to_string())?;
+    guard
+        .github_accounts
+        .retain(|a| !a.username.eq_ignore_ascii_case(&profile.login));
+    guard.github_accounts.push(SavedGitHubAccount {
+        username: profile.login.clone(),
+        token: trimmed,
+        name: profile.name,
+        avatar_url: profile.avatar_url,
+        source: "pat".to_string(),
+    });
+    guard.active_github_username = Some(profile.login);
+    save_workspace_state(&guard)?;
+    Ok(guard.clone())
+}
+
+#[tauri::command]
+async fn set_active_github_account(
+    username: String,
+    state: State<'_, AppState>,
+) -> Result<WorkspaceState, String> {
+    let clean = username.trim().to_string();
+    // Best-effort sync with `gh` CLI active user if this user exists in `gh`
+    let mut cmd = tokio::process::Command::new("gh");
+    cmd.args(["auth", "switch", "--hostname", "github.com", "--user", &clean]);
+    configure_cli_command(&mut cmd);
+    let _ = cmd.output().await;
+
+    let mut guard = state.workspace.lock().map_err(|e| e.to_string())?;
+    guard.active_github_username = Some(clean);
+    save_workspace_state(&guard)?;
+    Ok(guard.clone())
+}
+
+#[tauri::command]
+fn remove_github_account(
+    username: String,
+    state: State<'_, AppState>,
+) -> Result<WorkspaceState, String> {
+    let mut guard = state.workspace.lock().map_err(|e| e.to_string())?;
+    guard
+        .github_accounts
+        .retain(|a| !a.username.eq_ignore_ascii_case(&username));
+    if guard
+        .active_github_username
+        .as_deref()
+        .is_some_and(|u| u.eq_ignore_ascii_case(&username))
+    {
+        guard.active_github_username = guard.github_accounts.first().map(|a| a.username.clone());
+    }
+    save_workspace_state(&guard)?;
+    Ok(guard.clone())
+}
+
+#[tauri::command]
+fn save_github_oauth_client_id(
+    client_id: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<WorkspaceState, String> {
+    let mut guard = state.workspace.lock().map_err(|e| e.to_string())?;
+    guard.github_oauth_client_id = client_id.and_then(|s| {
         let t = s.trim().to_string();
         if t.is_empty() {
             None
@@ -695,27 +804,65 @@ async fn delete_tag(repo_path: String, tag_name: String) -> Result<String, Strin
 // Top Action Bar Operations (Fetch / Pull / Push / Stash / Pop / Undo / Redo / Terminal)
 // ---------------------------------------------------------------------------
 
-#[tauri::command]
-async fn fetch_all(repo_path: String) -> Result<String, String> {
-    run_git(&repo_path, &["fetch", "--all", "--prune"]).await
+fn read_workspace_snapshot(state: &State<'_, AppState>) -> WorkspaceState {
+    state
+        .workspace
+        .lock()
+        .map(|w| w.clone())
+        .unwrap_or_else(|_| load_workspace_state())
+}
+
+fn repo_github_owner(repo_path: &str) -> Option<String> {
+    let repo = git2::Repository::open(repo_path).ok()?;
+    let remote = repo.find_remote("origin").ok()?;
+    let url = remote.url()?;
+    let slug = parse_github_slug(url)?;
+    slug.split('/').next().map(|s| s.to_string())
+}
+
+async fn resolve_repo_github_token(
+    repo_path: &str,
+    state: &State<'_, AppState>,
+) -> Option<String> {
+    let ws = read_workspace_snapshot(state);
+    let owner = repo_github_owner(repo_path);
+    resolve_github_token_for_context(&ws, owner.as_deref())
+        .await
+        .map(|(tok, _, _)| tok)
 }
 
 #[tauri::command]
-async fn pull_repo(repo_path: String, rebase: bool) -> Result<String, String> {
+async fn fetch_all(repo_path: String, state: State<'_, AppState>) -> Result<String, String> {
+    let tok = resolve_repo_github_token(&repo_path, &state).await;
+    run_git_with_github_token(&repo_path, &["fetch", "--all", "--prune"], tok.as_deref()).await
+}
+
+#[tauri::command]
+async fn pull_repo(
+    repo_path: String,
+    rebase: bool,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let tok = resolve_repo_github_token(&repo_path, &state).await;
     if rebase {
-        run_git(&repo_path, &["pull", "--rebase"]).await
+        run_git_with_github_token(&repo_path, &["pull", "--rebase"], tok.as_deref()).await
     } else {
-        run_git(&repo_path, &["pull"]).await
+        run_git_with_github_token(&repo_path, &["pull"], tok.as_deref()).await
     }
 }
 
 #[tauri::command]
-async fn push_repo(repo_path: String, force_with_lease: bool) -> Result<String, String> {
+async fn push_repo(
+    repo_path: String,
+    force_with_lease: bool,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let tok = resolve_repo_github_token(&repo_path, &state).await;
     let mut args = vec!["push"];
     if force_with_lease {
         args.push("--force-with-lease");
     }
-    match run_git(&repo_path, &args).await {
+    match run_git_with_github_token(&repo_path, &args, tok.as_deref()).await {
         Ok(out) => Ok(out),
         Err(err)
             if err.contains("has no upstream branch")
@@ -728,7 +875,7 @@ async fn push_repo(repo_path: String, force_with_lease: bool) -> Result<String, 
             if force_with_lease {
                 up_args.push("--force-with-lease");
             }
-            run_git(&repo_path, &up_args).await
+            run_git_with_github_token(&repo_path, &up_args, tok.as_deref()).await
         }
         Err(e) => Err(e),
     }
@@ -797,24 +944,31 @@ async fn launch_terminal(repo_path: String) -> Result<(), String> {
 // GitHub Integration Commands
 // ---------------------------------------------------------------------------
 
-fn read_saved_pat(state: &State<'_, AppState>) -> Option<String> {
-    state
-        .workspace
-        .lock()
-        .ok()
-        .and_then(|w| w.github_pat.clone())
+#[tauri::command]
+async fn get_github_status(state: State<'_, AppState>) -> Result<GitHubAuthStatus, String> {
+    let ws = read_workspace_snapshot(&state);
+    check_github_auth(&ws).await
 }
 
 #[tauri::command]
-async fn get_github_status(state: State<'_, AppState>) -> Result<GitHubAuthStatus, String> {
-    let pat = read_saved_pat(&state);
-    check_github_auth(pat.as_deref()).await
+async fn start_github_browser_login(
+    state: State<'_, AppState>,
+) -> Result<GitHubBrowserAuthStart, String> {
+    start_browser_login(Arc::clone(&state.workspace), &state.browser_auth).await
+}
+
+#[tauri::command]
+fn poll_github_browser_login(
+    flow_id: String,
+    state: State<'_, AppState>,
+) -> GitHubBrowserAuthPoll {
+    state.browser_auth.poll(&flow_id)
 }
 
 #[tauri::command]
 async fn list_github_repos(state: State<'_, AppState>) -> Result<Vec<GitHubRepoItem>, String> {
-    let pat = read_saved_pat(&state);
-    fetch_user_repos(pat.as_deref()).await
+    let ws = read_workspace_snapshot(&state);
+    fetch_user_repos(&ws).await
 }
 
 #[tauri::command]
@@ -822,8 +976,8 @@ async fn list_github_prs(
     slug: String,
     state: State<'_, AppState>,
 ) -> Result<Vec<GitHubPullRequest>, String> {
-    let pat = read_saved_pat(&state);
-    fetch_repo_pull_requests(&slug, pat.as_deref()).await
+    let ws = read_workspace_snapshot(&state);
+    fetch_repo_pull_requests(&slug, &ws).await
 }
 
 #[tauri::command]
@@ -836,8 +990,8 @@ async fn create_github_pr(
     draft: bool,
     state: State<'_, AppState>,
 ) -> Result<GitHubPullRequest, String> {
-    let pat = read_saved_pat(&state);
-    create_github_pull_request(&slug, &title, &body, &head, &base, draft, pat.as_deref()).await
+    let ws = read_workspace_snapshot(&state);
+    create_github_pull_request(&slug, &title, &body, &head, &base, draft, &ws).await
 }
 
 #[tauri::command]
@@ -848,7 +1002,14 @@ async fn clone_github_repo(
     group_id: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<WorkspaceState, String> {
-    let cloned_path = clone_repository(&clone_url, &destination_parent, &folder_name).await?;
+    let ws = read_workspace_snapshot(&state);
+    let owner = parse_github_slug(&clone_url)
+        .and_then(|slug| slug.split('/').next().map(|s| s.to_string()));
+    let tok = resolve_github_token_for_context(&ws, owner.as_deref())
+        .await
+        .map(|(t, _, _)| t);
+    let cloned_path =
+        clone_repository(&clone_url, &destination_parent, &folder_name, tok.as_deref()).await?;
     open_repo_in_tab(cloned_path, group_id, state)
 }
 
@@ -870,9 +1031,10 @@ pub fn run() {
             Ok(())
         })
         .manage(AppState {
-            workspace: Mutex::new(initial_workspace),
+            workspace: Arc::new(Mutex::new(initial_workspace)),
             undo: UndoManager::default(),
             watcher: RepoWatcherManager::default(),
+            browser_auth: BrowserAuthManager::default(),
         })
         .invoke_handler(tauri::generate_handler![
             get_default_clone_dir,
@@ -881,12 +1043,17 @@ pub fn run() {
             update_tab_group,
             delete_tab_group,
             select_tab_group,
+            set_group_github_account,
             open_repo_in_tab,
             init_new_repo,
             select_repo_tab,
             move_tab_to_group,
             close_repo_tab,
             save_github_pat,
+            add_github_pat_account,
+            set_active_github_account,
+            remove_github_account,
+            save_github_oauth_client_id,
             get_repo_snapshot,
             get_commit_detail,
             get_file_diff,
@@ -924,6 +1091,8 @@ pub fn run() {
             redo_action,
             launch_terminal,
             get_github_status,
+            start_github_browser_login,
+            poll_github_browser_login,
             list_github_repos,
             list_github_prs,
             create_github_pr,

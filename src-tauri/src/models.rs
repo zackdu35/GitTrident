@@ -7,6 +7,18 @@ pub struct TabGroup {
     pub name: String,
     pub color: String,
     pub icon: Option<String>,
+    #[serde(default)]
+    pub github_account: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedGitHubAccount {
+    pub username: String,
+    pub token: String,
+    pub name: Option<String>,
+    pub avatar_url: Option<String>,
+    pub source: String, // "oauth" | "pat"
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -27,6 +39,12 @@ pub struct WorkspaceState {
     pub active_tab_id: Option<String>,
     pub recent_repos: Vec<String>,
     pub github_pat: Option<String>,
+    #[serde(default)]
+    pub github_accounts: Vec<SavedGitHubAccount>,
+    #[serde(default)]
+    pub active_github_username: Option<String>,
+    #[serde(default)]
+    pub github_oauth_client_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -204,12 +222,42 @@ pub struct FileDiff {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct GitHubAccountInfo {
+    pub username: String,
+    pub name: Option<String>,
+    pub avatar_url: Option<String>,
+    pub source: String, // "gh_cli" | "oauth" | "pat"
+    pub is_active: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GitHubAuthStatus {
     pub connected: bool,
-    pub source: String, // "gh_cli" | "pat" | "none"
+    pub source: String, // "gh_cli" | "oauth" | "pat" | "none"
     pub username: Option<String>,
     pub avatar_url: Option<String>,
     pub name: Option<String>,
+    pub accounts: Vec<GitHubAccountInfo>,
+    pub gh_cli_available: bool,
+    pub oauth_client_id_configured: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubBrowserAuthStart {
+    pub flow_id: String,
+    pub mode: String, // "gh_cli" | "device_flow"
+    pub user_code: String,
+    pub verification_uri: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubBrowserAuthPoll {
+    pub status: String, // "pending" | "completed" | "error"
+    pub username: Option<String>,
+    pub message: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
