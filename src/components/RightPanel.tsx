@@ -19,6 +19,11 @@ import type {
   SelectedFileTarget,
   WorkingFile,
 } from "../types";
+import {
+  buildFileTree,
+  elideDirPath,
+  type FileTreeNode,
+} from "../utils/gitUi";
 
 interface Props {
   repo: RepoSnapshot;
@@ -45,32 +50,6 @@ interface Props {
   onJumpToCommit: (sha: string) => void;
   onSwitchToWip: () => void;
   onToast: (msg: string) => void;
-}
-
-interface FileTreeNode {
-  folders: Record<string, FileTreeNode>;
-  files: { name: string; file: WorkingFile }[];
-}
-
-function buildFileTree(files: WorkingFile[]): FileTreeNode {
-  const root: FileTreeNode = { folders: {}, files: [] };
-  for (const f of files) {
-    const parts = f.path.split("/");
-    let cur = root;
-    for (let i = 0; i < parts.length - 1; i++) {
-      const seg = parts[i];
-      if (!cur.folders[seg]) cur.folders[seg] = { folders: {}, files: [] };
-      cur = cur.folders[seg];
-    }
-    cur.files.push({ name: parts[parts.length - 1], file: f });
-  }
-  return root;
-}
-
-function elideDirPath(dir: string): string {
-  if (!dir) return "";
-  if (dir.length <= 22) return `${dir}/`;
-  return `${dir.slice(0, 18)}.../`;
 }
 
 function FileStatusIcon({ status }: { status: string }) {

@@ -9,7 +9,8 @@ import {
   ArrowUp,
   ArrowDown,
 } from "lucide-react";
-import type { DiffHunk, DiffLine, FileDiff, SelectedFileTarget } from "../types";
+import type { DiffHunk, FileDiff, SelectedFileTarget } from "../types";
+import { buildSplitRows } from "../utils/gitUi";
 
 interface Props {
   diff: FileDiff | null;
@@ -19,51 +20,6 @@ interface Props {
   onApplyHunk: (patch: string, action: "stage" | "unstage" | "discard") => void;
   onStageWholeFile: (path: string) => void;
   onUnstageWholeFile: (path: string) => void;
-}
-
-interface SplitPair {
-  left: DiffLine | null;
-  right: DiffLine | null;
-}
-
-function buildSplitRows(lines: DiffLine[]): SplitPair[] {
-  const rows: SplitPair[] = [];
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-    if (line.origin === "\\") {
-      i++;
-      continue;
-    }
-    if (line.origin === " ") {
-      rows.push({ left: line, right: line });
-      i++;
-    } else if (line.origin === "-") {
-      const dels: DiffLine[] = [];
-      while (i < lines.length && lines[i].origin === "-") {
-        dels.push(lines[i]);
-        i++;
-      }
-      const adds: DiffLine[] = [];
-      while (i < lines.length && lines[i].origin === "+") {
-        adds.push(lines[i]);
-        i++;
-      }
-      const maxLen = Math.max(dels.length, adds.length);
-      for (let k = 0; k < maxLen; k++) {
-        rows.push({
-          left: dels[k] || null,
-          right: adds[k] || null,
-        });
-      }
-    } else if (line.origin === "+") {
-      rows.push({ left: null, right: line });
-      i++;
-    } else {
-      i++;
-    }
-  }
-  return rows;
 }
 
 // Lightweight zero-dependency syntax tokenizer for readable IDE-like diffs (Rust, TS/JS, Kotlin, Swift, Python, JSON...)

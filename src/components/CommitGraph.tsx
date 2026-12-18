@@ -10,6 +10,7 @@ import {
   GitBranch,
 } from "lucide-react";
 import { GitHubIcon } from "./GitHubIcon";
+import { authorInitials, selectPrimaryBadge } from "../utils/gitUi";
 import type { CommitNode, GraphRefBadge, RepoSnapshot, RowSegment } from "../types";
 
 const ROW_HEIGHT = 28;
@@ -19,14 +20,6 @@ const BRANCH_COL_WIDTH = 152;
 
 function laneX(lane: number): number {
   return GRAPH_PAD_LEFT + lane * LANE_WIDTH;
-}
-
-function authorInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length >= 2) {
-    return (parts[0][0] + parts[1][0]).toUpperCase();
-  }
-  return name.slice(0, 2).toUpperCase();
 }
 
 interface Props {
@@ -519,35 +512,6 @@ export const CommitGraph: React.FC<Props> = ({
     </div>
   );
 };
-
-function selectPrimaryBadge(refs: GraphRefBadge[]): {
-  primary: GraphRefBadge;
-  hasBoth: boolean;
-  extraCount: number;
-} | null {
-  if (!refs.length) return null;
-  const primary = refs[0];
-  const hasLocal = refs.some((r) => r.kind === "head" || r.kind === "local");
-  const hasRemote = refs.some((r) => r.kind === "remote");
-  const primaryShort =
-    primary.kind === "remote"
-      ? primary.name.split("/").slice(1).join("/")
-      : primary.name;
-  const paired =
-    hasLocal &&
-    hasRemote &&
-    refs.some(
-      (r) =>
-        r.kind === "remote" &&
-        r.name.endsWith(`/${primaryShort}`)
-    );
-  const shown = paired ? 2 : 1;
-  return {
-    primary,
-    hasBoth: paired,
-    extraCount: Math.max(0, refs.length - shown),
-  };
-}
 
 const BranchRefPill: React.FC<{
   badge: GraphRefBadge;
