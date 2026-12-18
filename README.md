@@ -8,6 +8,12 @@
   </p>
 
   <p>
+    <a href="https://git-trident.vercel.app">
+      <img src="https://img.shields.io/badge/Download%20Git%20Trident-git--trident.vercel.app-15a0bf?style=for-the-badge&logo=vercel&logoColor=white" alt="Download Git Trident" />
+    </a>
+  </p>
+
+  <p>
     <a href="https://github.com/zackdu35/GitTrident/releases/latest">
       <img src="https://img.shields.io/github/v/release/zackdu35/GitTrident?style=flat-square&color=15a0bf&label=release" alt="Latest Release" />
     </a>
@@ -22,6 +28,7 @@
   </p>
 
   <p>
+    <a href="https://git-trident.vercel.app">Website</a> •
     <a href="#-quick-install">Quick Install</a> •
     <a href="#-features">Features</a> •
     <a href="#-github-multi-account-sign-in">GitHub Integration</a> •
@@ -35,9 +42,13 @@
 
 ## ⚡ Quick Install
 
-Install **Git Trident** in a single command — no cloning, no Node.js, no Rust toolchain required.
+Install **Git Trident** in one click or a single command — no cloning, no Node.js, no Rust toolchain required.
 
-### macOS (Apple Silicon & Intel)
+### Direct Download (Recommended)
+
+Visit [**git-trident.vercel.app**](https://git-trident.vercel.app) — it automatically detects **macOS (Apple Silicon / Intel)** or **Windows (10 / 11)** and downloads the matching ~5 MB native installer directly from the latest GitHub Release.
+
+### macOS (Apple Silicon & Intel — 1-Line CLI)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/zackdu35/GitTrident/main/scripts/install.sh | bash
@@ -53,9 +64,9 @@ irm https://raw.githubusercontent.com/zackdu35/GitTrident/main/scripts/install.p
 
 > Downloads and launches the latest native Windows installer (`-setup.exe` / `.msi`) powered by built-in Edge WebView2.
 
-### Manual Download
+### All Release Assets
 
-Prefer grabbing the installer directly? Download `.dmg` (macOS), `-setup.exe`, or `.msi` (Windows) from the [**GitHub Releases**](https://github.com/zackdu35/GitTrident/releases) page.
+Prefer browsing archives manually? Grab `.dmg` (macOS), `-setup.exe`, or `.msi` (Windows) from [**GitHub Releases**](https://github.com/zackdu35/GitTrident/releases).
 
 ---
 
@@ -89,7 +100,7 @@ Prefer grabbing the installer directly? Download `.dmg` (macOS), `-setup.exe`, o
     </td>
     <td width="50%" valign="top">
       <h3>🦀 Lightweight Native Rust Engine</h3>
-      Built with <strong>Tauri v2</strong>, <strong><code>git2</code> (libgit2)</strong>, <strong><code>tokio</code></strong>, and <strong><code>notify</code></strong>. Uses the OS native WebView (~15 MB app instead of a 400 MB bundled browser), live trailing-edge file watching, and zero flashing console windows on Windows.
+      Built with <strong>Tauri v2</strong>, <strong><code>git2</code> (libgit2)</strong>, <strong><code>tokio</code></strong>, and <strong><code>notify</code></strong>. Uses the OS native WebView (~5 MB native installer instead of a 400 MB bundled browser), live trailing-edge file watching, and zero flashing console windows on Windows.
     </td>
   </tr>
 </table>
