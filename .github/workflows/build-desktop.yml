@@ -62,8 +62,13 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Git Trident ${{ github.ref_name }}"
-          releaseBody: "Native desktop installers for **macOS** (`.dmg`) and **Windows** (`-setup.exe` / `.msi`)."
-          releaseDraft: true
+          releaseBody: |
+            Native desktop installers for **macOS** (Apple Silicon & Intel `.dmg`) and **Windows** (`-setup.exe` / `.msi`).
+
+            ### Quick 1-Line Install
+            - **macOS:** `curl -fsSL https://raw.githubusercontent.com/zackdu35/GitTrident/main/scripts/install.sh | bash`
+            - **Windows (PowerShell):** `irm https://raw.githubusercontent.com/zackdu35/GitTrident/main/scripts/install.ps1 | iex`
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
 
