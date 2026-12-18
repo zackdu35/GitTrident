@@ -260,4 +260,96 @@ mod tests {
         assert!(nodes[3].top_segments.iter().any(|s| s.from_lane == 1 && s.to_lane == 0));
         assert!(nodes[3].bottom_segments.is_empty());
     }
+
+    #[test]
+    fn test_empty_and_single_commit_graph() {
+        let (empty, max_empty) = build_commit_graph(vec![], None);
+        assert!(empty.is_empty());
+        assert_eq!(max_empty, 1);
+
+        let (single, max_single) = build_commit_graph(vec![dummy_commit("R1", &[])], Some("R1"));
+        assert_eq!(single.len(), 1);
+        assert_eq!(max_single, 1);
+        assert_eq!(single[0].lane, 0);
+        assert_eq!(single[0].color, RAIL_PALETTE[0]);
+        assert!(single[0].is_head);
+        assert!(!single[0].is_merge);
+        assert!(single[0].top_segments.is_empty());
+        assert!(single[0].bottom_segments.is_empty());
+    }
+
+    #[test]
+    fn test_linear_history_has_no_dangling_rails() {
+        let commits = vec![
+            dummy_commit("C3", &["C2"]),
+            dummy_commit("C2", &["C1"]),
+            dummy_commit("C1", &[]),
+        ];
+        let (nodes, max_lanes) = build_commit_graph(commits, Some("C3"));
+        assert_eq!(max_lanes, 1);
+        assert!(nodes[0].top_segments.is_empty());
+        assert_eq!(nodes[0].bottom_segments.len(), 1);
+        assert_eq!(nodes[1].top_segments.len(), 1);
+        assert_eq!(nodes[1].bottom_segments.len(), 1);
+        assert_eq!(nodes[2].top_segments.len(), 1);
+        assert!(nodes[2].bottom_segments.is_empty());
+        // All commits remain on lane 0 with primary cyan color
+        assert!(nodes.iter().all(|n| n.lane == 0 && n.color == RAIL_PALETTE[0]));
+    }
+
+    #[test]
+    fn test_parallel_unmerged_branches_reserve_lane0_color() {
+        // Three independent branch tips converging on common ancestor Base
+        let commits = vec![
+            dummy_commit("A1", &["Base"]),
+            dummy_commit("B1", &["Base"]),
+            dummy_commit("C1", &["Base"]),
+            dummy_commit("Base", &[]),
+        ];
+        let (nodes, max_lanes) = build_commit_graph(commits, Some("A1"));
+        assert_eq!(max_lanes, 3);
+        assert_eq!(nodes[0].lane, 0);
+        assert_eq!(nodes[1].lane, 1);
+        assert_eq!(nodes[2].lane, 2);
+        assert_eq!(nodes[0].color, RAIL_PALETTE[0]);
+        assert_ne!(nodes[1].color, RAIL_PALETTE[0]);
+        assert_ne!(nodes[2].color, RAIL_PALETTE[0]);
+        assert_ne!(nodes[1].color, nodes[2].color);
+
+        // At Base (lane 0), all 3 incoming lanes converge into lane 0
+        assert_eq!(nodes[3].lane, 0);
+        assert_eq!(nodes[3].top_segments.len(), 3);
+        assert!(nodes[3].top_segments.iter().all(|s| s.to_lane == 0));
+    }
+
+    #[test]
+    fn test_octopus_merge_three_parents() {
+        let commits = vec![
+            dummy_commit("Octo", &["P1", "P2", "P3"]),
+            dummy_commit("P3", &["Root"]),
+            dummy_commit("P2", &["Root"]),
+            dummy_commit("P1", &["Root"]),
+            dummy_commit("Root", &[]),
+        ];
+        let (nodes, max_lanes) = build_commit_graph(commits, Some("Octo"));
+        assert!(nodes[0].is_merge);
+        assert_eq!(nodes[0].bottom_segments.len(), 3);
+        assert_eq!(max_lanes, 3);
+        assert_eq!(nodes[4].top_segments.len(), 3);
+        assert!(nodes[4].bottom_segments.is_empty());
+    }
+
+    #[test]
+    fn test_side_branch_color_wraparound_never_collides_with_primary_lane() {
+        let mut idx = 0usize;
+        let primary = next_branch_color(&mut idx, 0);
+        assert_eq!(primary, RAIL_PALETTE[0]);
+        for i in 0..30 {
+            let side = next_branch_color(&mut idx, (i % 4) + 1);
+            assert_ne!(
+                side, RAIL_PALETTE[0],
+                "Side branch color at iteration {i} should never collide with lane 0 primary color"
+            );
+        }
+    }
 }

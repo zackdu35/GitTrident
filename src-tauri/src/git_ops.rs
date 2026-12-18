@@ -485,3 +485,278 @@ pub async fn open_in_terminal(repo_path: &str) -> Result<(), String> {
         return Ok(());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::git_engine::{load_file_diff, load_repo_snapshot};
+    use std::fs;
+    use uuid::Uuid;
+
+    struct TempOpsRepo {
+        path: PathBuf,
+    }
+
+    impl TempOpsRepo {
+        async fn new() -> Self {
+            let dir = std::env::temp_dir().join(format!("git_trident_ops_test_{}", Uuid::new_v4()));
+            fs::create_dir_all(&dir).unwrap();
+            let repo = Self { path: dir };
+            run_git(&repo.path_str(), &["init", "-b", "main"]).await.unwrap();
+            run_git(&repo.path_str(), &["config", "user.name", "Test User"]).await.unwrap();
+            run_git(&repo.path_str(), &["config", "user.email", "test@example.com"]).await.unwrap();
+            run_git(&repo.path_str(), &["config", "commit.gpgsign", "false"]).await.unwrap();
+            repo
+        }
+
+        fn path_str(&self) -> String {
+            self.path.to_string_lossy().to_string()
+        }
+
+        fn write(&self, rel: &str, content: &str) {
+            let full = self.path.join(rel);
+            if let Some(p) = full.parent() {
+                fs::create_dir_all(p).unwrap();
+            }
+            fs::write(full, content).unwrap();
+        }
+    }
+
+    impl Drop for TempOpsRepo {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+
+    #[test]
+    fn test_enriched_path_env_is_parseable() {
+        let env_path = enriched_path_env();
+        let entries: Vec<PathBuf> = std::env::split_paths(&env_path).collect();
+        assert!(!entries.is_empty());
+    }
+
+    #[tokio::test]
+    async fn test_commit_undo_and_redo_lifecycle() {
+        let repo = TempOpsRepo::new().await;
+        let p = repo.path_str();
+        let undo = UndoManager::default();
+
+        // Base commit
+        repo.write("README.md", "v1\n");
+        run_git(&p, &["add", "README.md"]).await.unwrap();
+        run_git(&p, &["commit", "-m", "Base"]).await.unwrap();
+        let before_sha = current_head_sha(&p).unwrap();
+
+        // Second commit tracked by UndoManager
+        repo.write("feature.txt", "hello\n");
+        run_git(&p, &["add", "feature.txt"]).await.unwrap();
+        run_git(&p, &["commit", "-m", "Add feature"]).await.unwrap();
+        let after_sha = current_head_sha(&p).unwrap();
+        assert_ne!(before_sha, after_sha);
+
+        undo.record(
+            &p,
+            UndoRecord {
+                label: "Commit 'Add feature'".to_string(),
+                kind: UndoActionKind::SoftReset {
+                    before_sha: before_sha.clone(),
+                    after_sha: after_sha.clone(),
+                },
+            },
+        );
+
+        let (can_u, can_r, _, _) = undo.status(&p);
+        assert!(can_u);
+        assert!(!can_r);
+
+        // Undo -> HEAD reverts to before_sha, feature.txt returns to Staged!
+        execute_undo(&p, &undo).await.unwrap();
+        assert_eq!(current_head_sha(&p).as_deref(), Some(before_sha.as_str()));
+        let snap = load_repo_snapshot(&p, 20, false, true, None, None).unwrap();
+        assert_eq!(snap.staged_files.len(), 1);
+        assert_eq!(snap.staged_files[0].path, "feature.txt");
+
+        // Redo -> restores exact after_sha and clean working tree!
+        execute_redo(&p, &undo).await.unwrap();
+        assert_eq!(current_head_sha(&p).as_deref(), Some(after_sha.as_str()));
+        let snap2 = load_repo_snapshot(&p, 20, true, false, None, None).unwrap();
+        assert!(snap2.staged_files.is_empty());
+    }
+
+    #[tokio::test]
+    async fn test_branch_create_undo_and_redo() {
+        let repo = TempOpsRepo::new().await;
+        let p = repo.path_str();
+        let undo = UndoManager::default();
+
+        repo.write("a.txt", "init\n");
+        run_git(&p, &["add", "a.txt"]).await.unwrap();
+        run_git(&p, &["commit", "-m", "init"]).await.unwrap();
+
+        let prev_ref = current_head_ref_or_sha(&p).unwrap();
+        run_git(&p, &["checkout", "-b", "feat/undo-test"]).await.unwrap();
+        undo.record(
+            &p,
+            UndoRecord {
+                label: "Création branche feat/undo-test".to_string(),
+                kind: UndoActionKind::BranchCreated {
+                    branch_name: "feat/undo-test".to_string(),
+                    prev_ref,
+                },
+            },
+        );
+        assert_eq!(current_head_ref_or_sha(&p).as_deref(), Some("feat/undo-test"));
+
+        execute_undo(&p, &undo).await.unwrap();
+        assert_eq!(current_head_ref_or_sha(&p).as_deref(), Some("main"));
+
+        execute_redo(&p, &undo).await.unwrap();
+        assert_eq!(current_head_ref_or_sha(&p).as_deref(), Some("feat/undo-test"));
+    }
+
+    #[tokio::test]
+    async fn test_hunk_stage_unstage_and_discard_end_to_end() {
+        let repo = TempOpsRepo::new().await;
+        let p = repo.path_str();
+        let base: String = (1..=24).map(|i| format!("row {i}\n")).collect();
+        repo.write("code.rs", &base);
+        run_git(&p, &["add", "code.rs"]).await.unwrap();
+        run_git(&p, &["commit", "-m", "Initial code"]).await.unwrap();
+
+        // Create 2 distinct hunks
+        let modified = base
+            .replace("row 2\n", "row 2 modified\n")
+            .replace("row 22\n", "row 22 modified\n");
+        repo.write("code.rs", &modified);
+
+        let diff = load_file_diff(&p, "code.rs", false, None).unwrap();
+        assert_eq!(diff.hunks.len(), 2);
+
+        // Stage ONLY hunk 0
+        run_git_with_stdin(
+            &p,
+            &["apply", "--cached", "--unidiff-zero", "--whitespace=nowarn"],
+            &diff.hunks[0].patch,
+        )
+        .await
+        .expect("stage hunk 0 should succeed");
+
+        let staged_diff = load_file_diff(&p, "code.rs", true, None).unwrap();
+        let unstaged_diff = load_file_diff(&p, "code.rs", false, None).unwrap();
+        assert_eq!(staged_diff.hunks.len(), 1);
+        assert_eq!(unstaged_diff.hunks.len(), 1);
+
+        // Unstage hunk 0
+        run_git_with_stdin(
+            &p,
+            &[
+                "apply",
+                "--cached",
+                "--reverse",
+                "--unidiff-zero",
+                "--whitespace=nowarn",
+            ],
+            &staged_diff.hunks[0].patch,
+        )
+        .await
+        .expect("unstage hunk 0 should succeed");
+
+        let after_unstage = load_repo_snapshot(&p, 10, false, false, None, None).unwrap();
+        assert!(after_unstage.staged_files.is_empty());
+        assert_eq!(after_unstage.unstaged_files.len(), 1);
+
+        // Discard hunk 1 from workdir
+        run_git_with_stdin(
+            &p,
+            &["apply", "--reverse", "--unidiff-zero", "--whitespace=nowarn"],
+            &diff.hunks[1].patch,
+        )
+        .await
+        .expect("discard hunk 1 should succeed");
+
+        let remaining = load_file_diff(&p, "code.rs", false, None).unwrap();
+        assert_eq!(remaining.hunks.len(), 1);
+        assert!(remaining.hunks[0].patch.contains("row 2 modified"));
+    }
+
+    #[tokio::test]
+    async fn test_discard_files_and_discard_all_working_changes() {
+        let repo = TempOpsRepo::new().await;
+        let p = repo.path_str();
+        repo.write("tracked.txt", "original\n");
+        run_git(&p, &["add", "tracked.txt"]).await.unwrap();
+        run_git(&p, &["commit", "-m", "Base"]).await.unwrap();
+
+        // Modify tracked + create untracked
+        repo.write("tracked.txt", "dirty\n");
+        repo.write("temp_untracked.txt", "delete me\n");
+
+        discard_working_files(
+            &p,
+            &["tracked.txt".to_string(), "temp_untracked.txt".to_string()],
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(repo.path.join("tracked.txt")).unwrap(),
+            "original\n"
+        );
+        assert!(!repo.path.join("temp_untracked.txt").exists());
+
+        // Test discard_all_working_changes across staged + unstaged + untracked
+        repo.write("tracked.txt", "staged change\n");
+        run_git(&p, &["add", "tracked.txt"]).await.unwrap();
+        repo.write("new_staged.txt", "staged new\n");
+        run_git(&p, &["add", "new_staged.txt"]).await.unwrap();
+        repo.write("untracked2.txt", "junk\n");
+
+        discard_all_working_changes(&p).await.unwrap();
+        let snap = load_repo_snapshot(&p, 10, false, false, None, None).unwrap();
+        assert!(snap.staged_files.is_empty());
+        assert!(snap.unstaged_files.is_empty());
+        assert!(!repo.path.join("untracked2.txt").exists());
+    }
+
+    #[tokio::test]
+    async fn test_stash_push_and_undo_pop() {
+        let repo = TempOpsRepo::new().await;
+        let p = repo.path_str();
+        let undo = UndoManager::default();
+
+        repo.write("app.txt", "v1\n");
+        run_git(&p, &["add", "app.txt"]).await.unwrap();
+        run_git(&p, &["commit", "-m", "Base"]).await.unwrap();
+
+        repo.write("app.txt", "wip change\n");
+        run_git(&p, &["stash", "push", "-u"]).await.unwrap();
+        undo.record(
+            &p,
+            UndoRecord {
+                label: "Stash".to_string(),
+                kind: UndoActionKind::StashPush,
+            },
+        );
+
+        let snap_stashed = load_repo_snapshot(&p, 10, true, false, None, None).unwrap();
+        assert!(snap_stashed.unstaged_files.is_empty());
+        assert_eq!(snap_stashed.stashes.len(), 1);
+
+        execute_undo(&p, &undo).await.unwrap();
+        let snap_restored = load_repo_snapshot(&p, 10, false, true, None, None).unwrap();
+        assert_eq!(snap_restored.unstaged_files.len(), 1);
+        assert!(snap_restored.stashes.is_empty());
+    }
+
+    #[tokio::test]
+    async fn test_append_to_gitignore_deduplicates_and_normalizes() {
+        let repo = TempOpsRepo::new().await;
+        let p = repo.path_str();
+
+        append_to_gitignore(&p, r"docs\secret.docx").await.unwrap();
+        append_to_gitignore(&p, "docs/secret.docx").await.unwrap();
+        append_to_gitignore(&p, "build/output.log").await.unwrap();
+
+        let content = fs::read_to_string(repo.path.join(".gitignore")).unwrap();
+        assert_eq!(content, "docs/secret.docx\nbuild/output.log\n");
+    }
+}

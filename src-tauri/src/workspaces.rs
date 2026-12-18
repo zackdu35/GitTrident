@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use git2::Repository;
 use uuid::Uuid;
@@ -14,6 +14,20 @@ fn config_file_path() -> PathBuf {
     base.join("workspaces.json")
 }
 
+pub fn normalize_canonical_path(raw: &str) -> String {
+    let mut clean = raw.to_string();
+    // Strip Windows extended-length path prefix (`\\?\C:\...`) returned by std::fs::canonicalize
+    if let Some(stripped) = clean.strip_prefix(r"\\?\UNC\") {
+        clean = format!(r"\\{stripped}");
+    } else if let Some(stripped) = clean.strip_prefix(r"\\?\") {
+        clean = stripped.to_string();
+    }
+    clean
+        .trim_end_matches('/')
+        .trim_end_matches('\\')
+        .to_string()
+}
+
 pub fn discover_git_root(raw_path: &str) -> Result<String, String> {
     let repo = Repository::discover(raw_path)
         .map_err(|e| format!("Aucun dépôt Git trouvé dans '{raw_path}' : {e}"))?;
@@ -23,18 +37,7 @@ pub fn discover_git_root(raw_path: &str) -> Result<String, String> {
         .canonicalize()
         .map_err(|e| e.to_string())?;
 
-    let mut clean = workdir.to_string_lossy().to_string();
-    // Strip Windows extended-length path prefix (`\\?\C:\...`) returned by std::fs::canonicalize
-    if let Some(stripped) = clean.strip_prefix(r"\\?\UNC\") {
-        clean = format!(r"\\{stripped}");
-    } else if let Some(stripped) = clean.strip_prefix(r"\\?\") {
-        clean = stripped.to_string();
-    }
-    clean = clean
-        .trim_end_matches('/')
-        .trim_end_matches('\\')
-        .to_string();
-    Ok(clean)
+    Ok(normalize_canonical_path(&workdir.to_string_lossy()))
 }
 
 pub fn default_clone_directory() -> String {
@@ -46,9 +49,9 @@ pub fn default_clone_directory() -> String {
 }
 
 pub fn repo_display_name(path: &str) -> String {
-    Path::new(path)
-        .file_name()
-        .and_then(|n| n.to_str())
+    path.split(['/', '\\'])
+        .filter(|s| !s.is_empty())
+        .next_back()
         .unwrap_or("repo")
         .to_string()
 }
@@ -147,4 +150,40 @@ pub fn save_workspace_state(state: &WorkspaceState) -> Result<(), String> {
     let path = config_file_path();
     let json = serde_json::to_string_pretty(state).map_err(|e| e.to_string())?;
     fs::write(path, json).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_normalize_canonical_path_strips_windows_unc_prefixes() {
+        assert_eq!(
+            normalize_canonical_path(r"\\?\C:\Users\Zack\Projects\GitTrident\"),
+            r"C:\Users\Zack\Projects\GitTrident"
+        );
+        assert_eq!(
+            normalize_canonical_path(r"\\?\UNC\server\share\repo\"),
+            r"\\server\share\repo"
+        );
+        assert_eq!(
+            normalize_canonical_path("/Users/zack/Documents/GitTrident/"),
+            "/Users/zack/Documents/GitTrident"
+        );
+    }
+
+    #[test]
+    fn test_repo_display_name_cross_platform() {
+        assert_eq!(repo_display_name("/Users/zack/Documents/GitTrident"), "GitTrident");
+        assert_eq!(repo_display_name("/Users/zack/Documents/GitTrident/"), "GitTrident");
+        assert_eq!(repo_display_name(r"C:\Users\Zack\Repos\MyApp"), "MyApp");
+        assert_eq!(repo_display_name(r"C:\Users\Zack\Repos\MyApp\"), "MyApp");
+    }
+
+    #[test]
+    fn test_discover_git_root_from_nested_subdir() {
+        let manifest_dir = env!("CARGO_MANIFEST_DIR");
+        let root = discover_git_root(manifest_dir).expect("should discover repo root from src-tauri");
+        assert_eq!(repo_display_name(&root), "GitTrident");
+    }
 }

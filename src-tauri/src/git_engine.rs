@@ -587,8 +587,11 @@ fn extract_file_diff(diff: &git2::Diff<'_>, fallback_path: &str) -> Result<FileD
     let mut additions = 0usize;
     let mut deletions = 0usize;
 
-    let _ = diff.print(DiffFormat::Patch, |_delta, maybe_hunk, line| {
+    let _ = diff.print(DiffFormat::Patch, |delta, maybe_hunk, line| {
         let origin_char = line.origin();
+        if delta.flags().is_binary() || origin_char == 'B' {
+            is_binary = true;
+        }
         let content = String::from_utf8_lossy(line.content()).to_string();
 
         match origin_char {
@@ -700,17 +703,81 @@ fn extract_file_diff(diff: &git2::Diff<'_>, fallback_path: &str) -> Result<FileD
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+    use std::path::PathBuf;
+    use std::process::Command;
+    use uuid::Uuid;
+
+    struct TempGitRepo {
+        path: PathBuf,
+    }
+
+    impl TempGitRepo {
+        fn new() -> Self {
+            let dir = std::env::temp_dir().join(format!("git_trident_engine_test_{}", Uuid::new_v4()));
+            fs::create_dir_all(&dir).expect("create temp repo dir");
+            let repo = Self { path: dir };
+            repo.git(&["init", "-b", "main"]);
+            repo.git(&["config", "user.name", "Test User"]);
+            repo.git(&["config", "user.email", "test@example.com"]);
+            repo.git(&["config", "commit.gpgsign", "false"]);
+            repo
+        }
+
+        fn path_str(&self) -> String {
+            self.path.to_string_lossy().to_string()
+        }
+
+        fn write_file(&self, rel: &str, content: &[u8]) {
+            let full = self.path.join(rel);
+            if let Some(parent) = full.parent() {
+                fs::create_dir_all(parent).unwrap();
+            }
+            fs::write(full, content).unwrap();
+        }
+
+        fn git(&self, args: &[&str]) -> String {
+            let out = Command::new("git")
+                .args(args)
+                .current_dir(&self.path)
+                .output()
+                .expect("run git in temp repo");
+            assert!(
+                out.status.success(),
+                "git {:?} failed: {}",
+                args,
+                String::from_utf8_lossy(&out.stderr)
+            );
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        }
+    }
+
+    impl Drop for TempGitRepo {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
 
     #[test]
-    fn test_parse_github_slug() {
+    fn test_parse_github_slug_variants() {
         assert_eq!(
             parse_github_slug("https://github.com/zackdu35/GitTrident.git"),
+            Some("zackdu35/GitTrident".to_string())
+        );
+        assert_eq!(
+            parse_github_slug("https://github.com/zackdu35/GitTrident/"),
             Some("zackdu35/GitTrident".to_string())
         );
         assert_eq!(
             parse_github_slug("git@github.com:zackdu35/GitTrident.git"),
             Some("zackdu35/GitTrident".to_string())
         );
+        assert_eq!(
+            parse_github_slug("ssh://git@github.com/owner/repo.git"),
+            Some("owner/repo".to_string())
+        );
+        assert_eq!(parse_github_slug("https://gitlab.com/owner/repo.git"), None);
+        assert_eq!(parse_github_slug("https://bitbucket.org/owner/repo.git"), None);
     }
 
     #[test]
@@ -721,5 +788,119 @@ mod tests {
             .expect("should load GitTrident repository snapshot");
         assert_eq!(snap.name, "GitTrident");
         assert_eq!(snap.github_slug.as_deref(), Some("zackdu35/GitTrident"));
+    }
+
+    #[test]
+    fn test_unborn_repo_snapshot_and_untracked_diff() {
+        let repo = TempGitRepo::new();
+        repo.write_file("hello.txt", b"line 1\nline 2\n");
+
+        let snap = load_repo_snapshot(&repo.path_str(), 50, false, false, None, None)
+            .expect("unborn repo should load cleanly");
+        assert_eq!(snap.head_branch.as_deref(), Some("main"));
+        assert!(snap.head_sha.is_none());
+        assert!(snap.commits.is_empty());
+        assert_eq!(snap.unstaged_files.len(), 1);
+        assert_eq!(snap.unstaged_files[0].path, "hello.txt");
+        assert_eq!(snap.unstaged_files[0].status, "?");
+
+        let diff = load_file_diff(&repo.path_str(), "hello.txt", false, None)
+            .expect("diff on untracked file should succeed");
+        assert_eq!(diff.additions, 2);
+        assert_eq!(diff.deletions, 0);
+        assert_eq!(diff.hunks.len(), 1);
+    }
+
+    #[test]
+    fn test_dual_staged_and_unstaged_status_and_multi_hunk_diff() {
+        let repo = TempGitRepo::new();
+        let base_lines: String = (1..=25).map(|i| format!("line {i}\n")).collect();
+        repo.write_file("notes.txt", base_lines.as_bytes());
+        repo.git(&["add", "notes.txt"]);
+        repo.git(&["commit", "-m", "Initial notes"]);
+
+        // Edit line 2 and stage it
+        let v2 = base_lines.replace("line 2\n", "line 2 staged\n");
+        repo.write_file("notes.txt", v2.as_bytes());
+        repo.git(&["add", "notes.txt"]);
+
+        // Edit line 22 without staging -> file must appear in BOTH staged and unstaged
+        let v3 = v2.replace("line 22\n", "line 22 unstaged\n");
+        repo.write_file("notes.txt", v3.as_bytes());
+
+        let snap = load_repo_snapshot(&repo.path_str(), 50, false, false, None, None).unwrap();
+        assert_eq!(snap.staged_files.len(), 1);
+        assert_eq!(snap.staged_files[0].status, "M");
+        assert_eq!(snap.unstaged_files.len(), 1);
+        assert_eq!(snap.unstaged_files[0].status, "M");
+
+        let staged_diff = load_file_diff(&repo.path_str(), "notes.txt", true, None).unwrap();
+        assert_eq!(staged_diff.additions, 1);
+        assert_eq!(staged_diff.deletions, 1);
+        assert_eq!(staged_diff.hunks.len(), 1);
+
+        // Now reset index so both edits are unstaged -> 2 separate hunks
+        repo.git(&["reset"]);
+        let multi_diff = load_file_diff(&repo.path_str(), "notes.txt", false, None).unwrap();
+        assert_eq!(multi_diff.hunks.len(), 2);
+        assert_eq!(multi_diff.additions, 2);
+        assert_eq!(multi_diff.deletions, 2);
+        assert!(multi_diff.hunks[0].patch.contains("@@"));
+        assert!(multi_diff.hunks[1].patch.contains("@@"));
+    }
+
+    #[test]
+    fn test_branches_tags_detached_head_and_commit_detail() {
+        let repo = TempGitRepo::new();
+        repo.write_file("a.txt", b"hello\n");
+        repo.git(&["add", "a.txt"]);
+        repo.git(&["commit", "-m", "Root commit"]);
+        let root_sha = repo.git(&["rev-parse", "HEAD"]);
+
+        repo.git(&["checkout", "-b", "feature/demo"]);
+        repo.write_file("b.txt", b"feature\n");
+        repo.git(&["add", "b.txt"]);
+        repo.git(&["commit", "-m", "Add feature file\n\nDetailed body text"]);
+        repo.git(&["tag", "v0.1.0"]);
+        let feat_sha = repo.git(&["rev-parse", "HEAD"]);
+
+        // Detached HEAD on root
+        repo.git(&["checkout", &root_sha]);
+
+        let snap = load_repo_snapshot(&repo.path_str(), 50, false, false, None, None).unwrap();
+        assert!(snap.is_detached);
+        assert_eq!(snap.head_sha.as_deref(), Some(root_sha.as_str()));
+        assert_eq!(snap.local_branches.len(), 2);
+        assert_eq!(snap.tags.len(), 1);
+        assert_eq!(snap.tags[0].name, "v0.1.0");
+        assert_eq!(snap.commits.len(), 2);
+
+        // Commit detail on root commit (0 parents)
+        let root_detail = load_commit_detail(&repo.path_str(), &root_sha).unwrap();
+        assert!(root_detail.parents.is_empty());
+        assert_eq!(root_detail.files.len(), 1);
+        assert_eq!(root_detail.files[0].status, "A");
+
+        // Commit detail on feature commit (1 parent, body preserved)
+        let feat_detail = load_commit_detail(&repo.path_str(), &feat_sha).unwrap();
+        assert_eq!(feat_detail.parents, vec![root_sha]);
+        assert_eq!(feat_detail.body, "Detailed body text");
+        assert_eq!(feat_detail.files.len(), 1);
+        assert_eq!(feat_detail.files[0].path, "b.txt");
+
+        let commit_diff = load_file_diff(&repo.path_str(), "b.txt", false, Some(&feat_sha)).unwrap();
+        assert_eq!(commit_diff.additions, 1);
+    }
+
+    #[test]
+    fn test_binary_file_diff_detection() {
+        let repo = TempGitRepo::new();
+        repo.write_file("img.bin", &[0u8, 159, 146, 150, 0, 0, 255]);
+        repo.git(&["add", "img.bin"]);
+        repo.git(&["commit", "-m", "Add binary"]);
+
+        repo.write_file("img.bin", &[0u8, 1, 2, 3, 0, 42]);
+        let diff = load_file_diff(&repo.path_str(), "img.bin", false, None).unwrap();
+        assert!(diff.is_binary);
     }
 }
