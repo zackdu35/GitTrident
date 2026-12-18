@@ -126,9 +126,6 @@ export const App: React.FC = () => {
             <a href="#cli-install" className="hover:text-white transition-colors">
               1-Line Install
             </a>
-            <a href="#architecture" className="hover:text-white transition-colors">
-              Why Rust
-            </a>
           </nav>
 
           <div className="flex items-center gap-2.5">
@@ -412,16 +409,6 @@ export const App: React.FC = () => {
             />
           </div>
         </section>
-
-        {/* Native Engineering Specs Strip */}
-        <section id="architecture" className="max-w-6xl mx-auto px-5 py-10">
-          <div className="rounded-xl bg-[#1d1e25] border border-[#2e313e] p-6 sm:p-8 grid grid-cols-2 lg:grid-cols-4 gap-6 text-center">
-            <StatItem value="~15 MB" label="Native desktop binary" color="#15a0bf" />
-            <StatItem value="macOS & Win" label="Apple Silicon, Intel & x64" color="#3a72d6" />
-            <StatItem value="33 Tests" label="Rust integration + Vitest CI" color="#9642c8" />
-            <StatItem value="MIT" label="100% free & open source" color="#2e9c74" />
-          </div>
-        </section>
       </main>
 
       {/* Footer */}
@@ -488,22 +475,6 @@ const FeatureCard: React.FC<{
     </div>
     <h3 className="text-sm font-bold text-white mb-1.5">{title}</h3>
     <p className="text-xs text-[#969aa8] leading-relaxed">{description}</p>
-  </div>
-);
-
-const StatItem: React.FC<{ value: string; label: string; color: string }> = ({
-  value,
-  label,
-  color,
-}) => (
-  <div>
-    <div
-      style={{ color }}
-      className="text-2xl sm:text-3xl font-extrabold tracking-tight"
-    >
-      {value}
-    </div>
-    <div className="text-xs text-[#8d91a0] mt-1">{label}</div>
   </div>
 );
 
