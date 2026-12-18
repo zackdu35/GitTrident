@@ -854,6 +854,7 @@ export const App: React.FC = () => {
           ) : (
             <CommitGraph
               repo={repo}
+              githubStatus={githubStatus}
               selectedId={selectedNodeId}
               searchOpen={searchOpen}
               searchQuery={searchQuery}
@@ -931,6 +932,7 @@ export const App: React.FC = () => {
           {/* Right Pane: // WIP Staging & Commit OR Historical Commit Details */}
           <RightPanel
             repo={repo}
+            githubStatus={githubStatus}
             mode={selectedNodeId === "WIP" ? "WIP" : "COMMIT"}
             commitDetail={commitDetail}
             selectedFile={selectedFile}

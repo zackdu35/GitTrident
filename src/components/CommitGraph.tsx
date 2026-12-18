@@ -10,8 +10,15 @@ import {
   GitBranch,
 } from "lucide-react";
 import { GitHubIcon } from "./GitHubIcon";
-import { authorInitials, selectPrimaryBadge } from "../utils/gitUi";
-import type { CommitNode, GraphRefBadge, RepoSnapshot, RowSegment } from "../types";
+import { AuthorAvatar } from "./AuthorAvatar";
+import { selectPrimaryBadge } from "../utils/gitUi";
+import type {
+  CommitNode,
+  GitHubAuthStatus,
+  GraphRefBadge,
+  RepoSnapshot,
+  RowSegment,
+} from "../types";
 
 const ROW_HEIGHT = 28;
 const LANE_WIDTH = 22;
@@ -24,6 +31,7 @@ function laneX(lane: number): number {
 
 interface Props {
   repo: RepoSnapshot;
+  githubStatus?: GitHubAuthStatus;
   selectedId: string; // "WIP" or commit SHA
   searchOpen: boolean;
   searchQuery: string;
@@ -42,6 +50,7 @@ interface Props {
 
 export const CommitGraph: React.FC<Props> = ({
   repo,
+  githubStatus,
   selectedId,
   searchOpen,
   searchQuery,
@@ -377,7 +386,9 @@ export const CommitGraph: React.FC<Props> = ({
                   >
                     <GraphAvatar
                       name={commit.authorName}
+                      email={commit.authorEmail}
                       hash={commit.avatarHash}
+                      githubStatus={githubStatus}
                       color={commit.color}
                       isMerge={commit.isMerge}
                     />
@@ -626,12 +637,12 @@ const CommitRailLines: React.FC<{
 
 const GraphAvatar: React.FC<{
   name: string;
+  email: string;
   hash: string;
+  githubStatus?: GitHubAuthStatus;
   color: string;
   isMerge: boolean;
-}> = React.memo(({ name, hash, color, isMerge }) => {
-  const [failed, setFailed] = useState(false);
-
+}> = React.memo(({ name, email, hash, githubStatus, color, isMerge }) => {
   if (isMerge) {
     return (
       <span
@@ -641,21 +652,15 @@ const GraphAvatar: React.FC<{
     );
   }
 
-  if (!failed && hash) {
-    return (
-      <img
-        src={`https://www.gravatar.com/avatar/${hash}?s=36&d=404`}
-        alt={name}
-        onError={() => setFailed(true)}
-        className="w-full h-full object-cover"
-      />
-    );
-  }
-
   return (
-    <span className="text-[7.5px] font-bold text-[#e5e8f0] leading-none">
-      {authorInitials(name)}
-    </span>
+    <AuthorAvatar
+      name={name}
+      email={email}
+      hash={hash}
+      githubStatus={githubStatus}
+      className="w-full h-full rounded-full"
+      textClassName="text-[7.5px] font-bold text-[#e5e8f0]"
+    />
   );
 });
 

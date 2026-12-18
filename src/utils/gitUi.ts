@@ -1,4 +1,9 @@
-import type { DiffLine, GraphRefBadge, WorkingFile } from "../types";
+import type {
+  DiffLine,
+  GitHubAuthStatus,
+  GraphRefBadge,
+  WorkingFile,
+} from "../types";
 
 export interface SplitPair {
   left: DiffLine | null;
@@ -77,6 +82,50 @@ export function authorInitials(name: string): string {
     return (parts[0][0] + parts[1][0]).toUpperCase();
   }
   return (parts[0] || "??").slice(0, 2).toUpperCase();
+}
+
+/**
+ * Returns ordered candidate avatar URLs for a commit author:
+ * 1. GitHub noreply email -> https://github.com/<username>.png?size=64
+ * 2. Connected GitHub user avatar when author name/email matches connected account
+ * 3. Gravatar by MD5 hash (?d=404 so missing avatars fail cleanly instead of default silhouette)
+ */
+export function resolveAuthorAvatarCandidates(
+  authorName: string,
+  authorEmail: string,
+  avatarHash: string,
+  githubStatus?: GitHubAuthStatus
+): string[] {
+  const urls: string[] = [];
+  const email = authorEmail.trim().toLowerCase();
+  const nameNorm = authorName.trim().toLowerCase();
+
+  // 1. GitHub noreply address: 12345+user@users.noreply.github.com or user@users.noreply.github.com
+  const noreplyMatch = email.match(/^(?:\d+\+)?([^@]+)@users\.noreply\.github\.com$/);
+  if (noreplyMatch && noreplyMatch[1]) {
+    urls.push(`https://github.com/${encodeURIComponent(noreplyMatch[1])}.png?size=64`);
+  }
+
+  // 2. Connected GitHub account match
+  if (githubStatus?.connected && githubStatus.avatarUrl) {
+    const ghUser = (githubStatus.username || "").trim().toLowerCase();
+    const ghName = (githubStatus.name || "").trim().toLowerCase();
+    if (
+      (ghUser && (nameNorm === ghUser || email.startsWith(`${ghUser}@`))) ||
+      (ghName && nameNorm === ghName)
+    ) {
+      if (!urls.includes(githubStatus.avatarUrl)) {
+        urls.push(githubStatus.avatarUrl);
+      }
+    }
+  }
+
+  // 3. Gravatar fallback
+  if (avatarHash) {
+    urls.push(`https://www.gravatar.com/avatar/${avatarHash}?s=64&d=404`);
+  }
+
+  return urls;
 }
 
 export function selectPrimaryBadge(refs: GraphRefBadge[]): {

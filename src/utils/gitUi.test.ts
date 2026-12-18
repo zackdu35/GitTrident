@@ -5,9 +5,15 @@ import {
   buildFileTree,
   buildSplitRows,
   elideDirPath,
+  resolveAuthorAvatarCandidates,
   selectPrimaryBadge,
 } from "./gitUi";
-import type { DiffLine, GraphRefBadge, WorkingFile } from "../types";
+import type {
+  DiffLine,
+  GitHubAuthStatus,
+  GraphRefBadge,
+  WorkingFile,
+} from "../types";
 
 describe("pathBasename (cross-platform)", () => {
   it("extracts folder name from macOS/Linux and Windows paths", () => {
@@ -112,5 +118,35 @@ describe("selectPrimaryBadge & authorInitials", () => {
     expect(authorInitials("Zaccharie Bouvy")).toBe("ZB");
     expect(authorInitials("Ada")).toBe("AD");
     expect(authorInitials("   ")).toBe("??");
+  });
+});
+
+describe("resolveAuthorAvatarCandidates", () => {
+  it("resolves GitHub noreply email, connected GitHub account match, and Gravatar fallback", () => {
+    const gh: GitHubAuthStatus = {
+      connected: true,
+      source: "gh_cli",
+      username: "zchbouvy",
+      name: "Zaccharie Bouvy",
+      avatarUrl: "https://avatars.githubusercontent.com/u/12345?v=4",
+    };
+
+    const noreplyUrls = resolveAuthorAvatarCandidates(
+      "Someone",
+      "99999+octocat@users.noreply.github.com",
+      "abc123",
+      gh
+    );
+    expect(noreplyUrls[0]).toBe("https://github.com/octocat.png?size=64");
+    expect(noreplyUrls[1]).toContain("gravatar.com/avatar/abc123");
+
+    const matchedGhUrls = resolveAuthorAvatarCandidates(
+      "Zaccharie BOUVY",
+      "work@company.com",
+      "def456",
+      gh
+    );
+    expect(matchedGhUrls[0]).toBe("https://avatars.githubusercontent.com/u/12345?v=4");
+    expect(matchedGhUrls[1]).toContain("gravatar.com/avatar/def456");
   });
 });

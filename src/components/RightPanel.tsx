@@ -13,8 +13,10 @@ import {
   Folder,
   ArrowDownAZ,
 } from "lucide-react";
+import { AuthorAvatar } from "./AuthorAvatar";
 import type {
   CommitDetail,
+  GitHubAuthStatus,
   RepoSnapshot,
   SelectedFileTarget,
   WorkingFile,
@@ -27,6 +29,7 @@ import {
 
 interface Props {
   repo: RepoSnapshot;
+  githubStatus?: GitHubAuthStatus;
   mode: "WIP" | "COMMIT";
   commitDetail: CommitDetail | null;
   selectedFile: SelectedFileTarget | null;
@@ -68,6 +71,7 @@ function FileStatusIcon({ status }: { status: string }) {
 
 export const RightPanel: React.FC<Props> = ({
   repo,
+  githubStatus,
   mode,
   commitDetail,
   selectedFile,
@@ -96,7 +100,6 @@ export const RightPanel: React.FC<Props> = ({
   const [unstagedOpen, setUnstagedOpen] = useState(true);
   const [stagedOpen, setStagedOpen] = useState(true);
   const [collapsedDirs, setCollapsedDirs] = useState<Record<string, boolean>>({});
-  const [avatarFailed, setAvatarFailed] = useState(false);
   const [fileCtxMenu, setFileCtxMenu] = useState<{
     x: number;
     y: number;
@@ -104,10 +107,6 @@ export const RightPanel: React.FC<Props> = ({
     staged: boolean;
     readonly?: boolean;
   } | null>(null);
-
-  useEffect(() => {
-    setAvatarFailed(false);
-  }, [commitDetail?.sha]);
 
   useEffect(() => {
     if (amend && repo.commits.length > 0 && !summary.trim()) {
@@ -290,18 +289,14 @@ export const RightPanel: React.FC<Props> = ({
           {/* Author Avatar + Date + Parent link */}
           <div className="mt-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              {!avatarFailed && commitDetail.avatarHash ? (
-                <img
-                  src={`https://www.gravatar.com/avatar/${commitDetail.avatarHash}?s=64&d=404`}
-                  alt={commitDetail.authorName}
-                  onError={() => setAvatarFailed(true)}
-                  className="w-8 h-8 rounded-[4px] object-cover shrink-0 border border-[#3a3d4b]"
-                />
-              ) : (
-                <div className="w-8 h-8 rounded-[4px] bg-[#313646] border border-[#42485c] flex items-center justify-center text-xs font-bold text-[#dce0ec] shrink-0">
-                  {commitDetail.authorName.slice(0, 2).toUpperCase()}
-                </div>
-              )}
+              <AuthorAvatar
+                name={commitDetail.authorName}
+                email={commitDetail.authorEmail}
+                hash={commitDetail.avatarHash}
+                githubStatus={githubStatus}
+                className="w-8 h-8 rounded-[4px] border border-[#3a3d4b]"
+                textClassName="text-xs font-bold text-[#dce0ec]"
+              />
               <div className="min-w-0">
                 <div className="text-[12px] font-semibold text-white truncate">
                   {commitDetail.authorName}
