@@ -100,7 +100,7 @@ export const GitHubModal: React.FC<Props> = ({
       const ws = await api.saveGithubPat(patInput.trim() || null);
       onWorkspaceUpdated(ws);
       await onRefreshGithubStatus();
-      onToast("Configuration GitHub enregistrée !");
+      onToast("GitHub settings saved!");
     } catch (e: unknown) {
       setErrorMsg(String(e));
     } finally {
@@ -112,7 +112,7 @@ export const GitHubModal: React.FC<Props> = ({
     const picked = await openDialog({
       directory: true,
       multiple: false,
-      title: "Choisir le dossier où cloner le dépôt",
+      title: "Select destination folder for cloning",
     });
     if (typeof picked === "string") {
       setDestDir(picked);
@@ -131,7 +131,7 @@ export const GitHubModal: React.FC<Props> = ({
         workspace.activeGroupId
       );
       onWorkspaceUpdated(ws);
-      onToast(`Dépôt ${item.name} cloné et ouvert !`);
+      onToast(`Cloned and opened ${item.name}!`);
       onClose();
     } catch (e: unknown) {
       setErrorMsg(String(e));
@@ -154,7 +154,7 @@ export const GitHubModal: React.FC<Props> = ({
         prBase,
         prDraft
       );
-      onToast(`Pull Request #${pr.number} créée !`);
+      onToast(`Pull Request #${pr.number} created!`);
       onPrCreated();
       openUrl(pr.htmlUrl);
       onClose();
@@ -183,12 +183,12 @@ export const GitHubModal: React.FC<Props> = ({
           <div className="flex items-center gap-2">
             <GitHubIcon className="w-5 h-5 text-white" />
             <span className="text-sm font-bold text-white">
-              Intégration GitHub
+              GitHub Integration
             </span>
             {githubStatus.connected && (
               <span className="px-2 py-0.5 rounded-full bg-[#2ecc71]/15 border border-[#2ecc71]/40 text-[#2ecc71] text-[10px] font-semibold">
-                Connecté : @{githubStatus.username} (
-                {githubStatus.source === "gh_cli" ? "auto gh CLI" : "Token PAT"})
+                Connected: @{githubStatus.username} (
+                {githubStatus.source === "gh_cli" ? "auto gh CLI" : "PAT Token"})
               </span>
             )}
           </div>
@@ -210,7 +210,7 @@ export const GitHubModal: React.FC<Props> = ({
                 : "border-transparent text-[#8f98a8] hover:text-white"
             }`}
           >
-            Cloner un dépôt
+            Clone Repository
           </button>
           <button
             onClick={() => setTab("pr")}
@@ -220,7 +220,7 @@ export const GitHubModal: React.FC<Props> = ({
                 : "border-transparent text-[#8f98a8] hover:text-white"
             }`}
           >
-            Créer une Pull Request
+            Create Pull Request
           </button>
           <button
             onClick={() => setTab("account")}
@@ -230,7 +230,7 @@ export const GitHubModal: React.FC<Props> = ({
                 : "border-transparent text-[#8f98a8] hover:text-white"
             }`}
           >
-            Compte & Authentification
+            Account &amp; Auth
           </button>
         </div>
 
@@ -246,23 +246,23 @@ export const GitHubModal: React.FC<Props> = ({
             {!githubStatus.connected ? (
               <div className="p-6 text-center space-y-3">
                 <p className="text-[#aeb7c7]">
-                  Connecte ton compte GitHub (automatique via{" "}
-                  <code className="text-[#00d8ff]">gh auth login</code> ou avec un
-                  Token Personnel) pour parcourir et cloner tes dépôts privés et
-                  publics en 1 clic.
+                  Connect your GitHub account (automatically via{" "}
+                  <code className="text-[#00d8ff]">gh auth login</code> or with a
+                  Personal Access Token) to browse and clone your repositories in
+                  one click.
                 </p>
                 <button
                   onClick={() => setTab("account")}
                   className="px-4 py-2 rounded bg-[#00d8ff] text-[#0e1116] font-bold cursor-pointer"
                 >
-                  Configurer le compte GitHub
+                  Configure GitHub Account
                 </button>
               </div>
             ) : (
               <>
                 <div className="flex items-center gap-2">
                   <div className="flex-1 flex items-center gap-2 bg-[#11141a] border border-[#2a303e] rounded px-2.5 py-1.5">
-                    <span className="text-[#7e8798] shrink-0">Dossier cible :</span>
+                    <span className="text-[#7e8798] shrink-0">Destination:</span>
                     <input
                       value={destDir}
                       onChange={(e) => setDestDir(e.target.value)}
@@ -273,7 +273,7 @@ export const GitHubModal: React.FC<Props> = ({
                       className="px-2 py-0.5 rounded bg-[#232836] hover:bg-[#2d3345] text-[#cbd2df] flex items-center gap-1 cursor-pointer"
                     >
                       <FolderOpen className="w-3 h-3" />
-                      Parcourir
+                      Browse
                     </button>
                   </div>
 
@@ -293,14 +293,14 @@ export const GitHubModal: React.FC<Props> = ({
                     autoFocus
                     value={repoSearch}
                     onChange={(e) => setRepoSearch(e.target.value)}
-                    placeholder="Filtrer tes dépôts GitHub..."
+                    placeholder="Filter your GitHub repositories..."
                     className="flex-1 px-3 py-1.5 rounded bg-[#11141a] border border-[#2a303e] text-white focus:outline-none focus:border-[#00d8ff]"
                   />
                   <button
                     onClick={loadRepos}
                     disabled={loadingRepos}
                     className="p-1.5 rounded bg-[#232836] hover:bg-[#2e3546] text-[#cbd2df] cursor-pointer"
-                    title="Rafraîchir la liste"
+                    title="Refresh repository list"
                   >
                     <RefreshCw
                       className={`w-4 h-4 ${loadingRepos ? "animate-spin" : ""}`}
@@ -311,7 +311,7 @@ export const GitHubModal: React.FC<Props> = ({
                 <div className="flex-1 overflow-y-auto border border-[#262c3a] rounded-lg divide-y divide-[#222734] bg-[#13161d]">
                   {loadingRepos ? (
                     <div className="p-8 text-center text-[#8d96a7]">
-                      Récupération de tes dépôts GitHub...
+                      Fetching your GitHub repositories...
                     </div>
                   ) : (
                     repos
@@ -347,8 +347,8 @@ export const GitHubModal: React.FC<Props> = ({
                           >
                             <Download className="w-3.5 h-3.5" />
                             {cloningName === r.fullName
-                              ? "Clonage..."
-                              : `Cloner dans "${activeGroup?.name || "Onglet"}"`}
+                              ? "Cloning..."
+                              : `Clone into "${activeGroup?.name || "Tab"}"`}
                           </button>
                         </div>
                       ))
@@ -364,12 +364,12 @@ export const GitHubModal: React.FC<Props> = ({
           <form onSubmit={handleCreatePr} className="p-4 space-y-3 text-xs">
             {!activeRepo?.githubSlug ? (
               <div className="p-6 text-center text-[#9aa3b4]">
-                Le dépôt actif n'a pas de remote <code>github.com</code> configuré.
+                The active repository does not have a <code>github.com</code> remote configured.
               </div>
             ) : (
               <>
                 <div className="text-[#9aa3b4]">
-                  Dépôt cible :{" "}
+                  Target repository:{" "}
                   <span className="text-white font-semibold">
                     {activeRepo.githubSlug}
                   </span>
@@ -378,7 +378,7 @@ export const GitHubModal: React.FC<Props> = ({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] text-[#8d96a7] mb-1">
-                      Branche source (head)
+                      Source branch (head)
                     </label>
                     <select
                       value={prHead}
@@ -394,7 +394,7 @@ export const GitHubModal: React.FC<Props> = ({
                   </div>
                   <div>
                     <label className="block text-[11px] text-[#8d96a7] mb-1">
-                      Branche cible (base)
+                      Target branch (base)
                     </label>
                     <input
                       value={prBase}
@@ -406,13 +406,13 @@ export const GitHubModal: React.FC<Props> = ({
 
                 <div>
                   <label className="block text-[11px] text-[#8d96a7] mb-1">
-                    Titre de la Pull Request
+                    Pull Request Title
                   </label>
                   <input
                     required
                     value={prTitle}
                     onChange={(e) => setPrTitle(e.target.value)}
-                    placeholder="Ex: feat: ajout des groupes d'onglets"
+                    placeholder="e.g. feat: add workspace tab groups"
                     className="w-full px-3 py-1.5 rounded bg-[#11141a] border border-[#2a303e] text-white focus:outline-none focus:border-[#00d8ff]"
                   />
                 </div>
@@ -425,7 +425,7 @@ export const GitHubModal: React.FC<Props> = ({
                     rows={5}
                     value={prBody}
                     onChange={(e) => setPrBody(e.target.value)}
-                    placeholder="Résumé des changements..."
+                    placeholder="Summary of changes..."
                     className="w-full px-3 py-1.5 rounded bg-[#11141a] border border-[#2a303e] text-white focus:outline-none focus:border-[#00d8ff]"
                   />
                 </div>
@@ -438,7 +438,7 @@ export const GitHubModal: React.FC<Props> = ({
                       onChange={(e) => setPrDraft(e.target.checked)}
                       className="accent-[#00d8ff]"
                     />
-                    <span>Créer en mode Draft</span>
+                    <span>Create as Draft</span>
                   </label>
 
                   <button
@@ -447,7 +447,7 @@ export const GitHubModal: React.FC<Props> = ({
                     className="px-4 py-2 rounded bg-[#2ecc71] text-[#0c140e] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
                   >
                     <GitPullRequest className="w-4 h-4" />
-                    {creatingPr ? "Création..." : "Créer la Pull Request"}
+                    {creatingPr ? "Creating..." : "Create Pull Request"}
                   </button>
                 </div>
               </>
@@ -477,14 +477,14 @@ export const GitHubModal: React.FC<Props> = ({
                       ? `${githubStatus.name || githubStatus.username} (@${
                           githubStatus.username
                         })`
-                      : "Non connecté"}
+                      : "Not connected"}
                   </div>
                   <div className="text-[#8d96a7] text-[11px]">
                     {githubStatus.source === "gh_cli"
-                      ? "Authentifié automatiquement via ton GitHub CLI (`gh`) local."
+                      ? "Automatically authenticated via your local GitHub CLI (`gh`)."
                       : githubStatus.source === "pat"
-                      ? "Authentifié via Personal Access Token."
-                      : "Connecte `gh auth login` dans un terminal ou colle un Token ci-dessous."}
+                      ? "Authenticated via Personal Access Token."
+                      : "Run `gh auth login` in a terminal or paste a Personal Access Token below."}
                   </div>
                 </div>
               </div>
@@ -496,13 +496,13 @@ export const GitHubModal: React.FC<Props> = ({
             <form onSubmit={handleSavePat} className="space-y-2.5">
               <label className="flex items-center gap-1.5 font-semibold text-[#cbd2df]">
                 <KeyRound className="w-3.5 h-3.5 text-[#00d8ff]" />
-                <span>Personal Access Token GitHub (optionnel si `gh` est actif)</span>
+                <span>GitHub Personal Access Token (optional if `gh` is active)</span>
               </label>
               <input
                 type="password"
                 value={patInput}
                 onChange={(e) => setPatInput(e.target.value)}
-                placeholder="ghp_... ou github_pat_..."
+                placeholder="ghp_... or github_pat_..."
                 className="w-full px-3 py-2 rounded bg-[#11141a] border border-[#2a303e] text-white font-mono-code focus:outline-none focus:border-[#00d8ff]"
               />
               <div className="flex items-center justify-between pt-1">
@@ -515,14 +515,14 @@ export const GitHubModal: React.FC<Props> = ({
                   }
                   className="text-[#00d8ff] hover:underline cursor-pointer"
                 >
-                  Générer un token sur GitHub.com →
+                  Generate a token on GitHub.com →
                 </button>
                 <button
                   type="submit"
                   disabled={savingPat}
                   className="px-4 py-1.5 rounded bg-[#00d8ff] text-[#0d1117] font-bold cursor-pointer"
                 >
-                  {savingPat ? "Vérification..." : "Enregistrer"}
+                  {savingPat ? "Verifying..." : "Save"}
                 </button>
               </div>
             </form>

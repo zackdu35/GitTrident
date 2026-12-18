@@ -100,7 +100,7 @@ fn delete_tab_group(
 ) -> Result<WorkspaceState, String> {
     let mut guard = state.workspace.lock().map_err(|e| e.to_string())?;
     if guard.groups.len() <= 1 {
-        return Err("Impossible de supprimer le dernier groupe d'onglets.".to_string());
+        return Err("Cannot delete the last remaining tab group.".to_string());
     }
     guard.groups.retain(|g| g.id != group_id);
     guard.tabs.retain(|t| t.group_id != group_id);
@@ -184,7 +184,7 @@ fn init_new_repo(
     state: State<'_, AppState>,
 ) -> Result<WorkspaceState, String> {
     let repo = git2::Repository::init(&path)
-        .map_err(|e| format!("Impossible d'initialiser le dépôt Git : {e}"))?;
+        .map_err(|e| format!("Failed to initialize Git repository: {e}"))?;
     drop(repo);
     open_repo_in_tab(path, group_id, state)
 }
@@ -421,7 +421,7 @@ async fn apply_hunk_action(
             )
             .await?;
         }
-        _ => return Err(format!("Action hunk inconnue : {action}")),
+        _ => return Err(format!("Unknown hunk action: {action}")),
     }
     Ok(())
 }
@@ -436,7 +436,7 @@ async fn commit_changes(
 ) -> Result<String, String> {
     let trimmed_summary = summary.trim();
     if trimmed_summary.is_empty() {
-        return Err("Le résumé du commit ne peut pas être vide.".to_string());
+        return Err("Commit summary cannot be empty.".to_string());
     }
 
     let before_sha = current_head_sha(&repo_path);
@@ -519,7 +519,7 @@ async fn create_branch(
 ) -> Result<String, String> {
     let clean = branch_name.trim();
     if clean.is_empty() {
-        return Err("Le nom de la branche est requis.".to_string());
+        return Err("Branch name is required.".to_string());
     }
     let prev = current_head_ref_or_sha(&repo_path);
     let out = if checkout {
@@ -541,7 +541,7 @@ async fn create_branch(
             state.undo.record(
                 &repo_path,
                 UndoRecord {
-                    label: format!("Création branche {clean}"),
+                    label: format!("Create branch {clean}"),
                     kind: UndoActionKind::BranchCreated {
                         branch_name: clean.to_string(),
                         prev_ref,
@@ -723,7 +723,7 @@ async fn push_repo(repo_path: String, force_with_lease: bool) -> Result<String, 
                 || err.contains("no configured push destination") =>
         {
             let branch = current_head_ref_or_sha(&repo_path)
-                .ok_or_else(|| "Impossible de déterminer la branche courante.".to_string())?;
+                .ok_or_else(|| "Unable to determine current branch.".to_string())?;
             let mut up_args = vec!["push", "--set-upstream", "origin", &branch];
             if force_with_lease {
                 up_args.push("--force-with-lease");

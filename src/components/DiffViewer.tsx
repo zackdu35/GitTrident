@@ -161,7 +161,7 @@ export const DiffViewer: React.FC<Props> = ({
           <button
             onClick={onClose}
             className="p-1 rounded hover:bg-[#353846] text-[#9fa3b2] hover:text-white cursor-pointer"
-            title="Fermer le Diff et revenir au graphe (Échap)"
+            title="Close diff and return to graph (Esc)"
           >
             <X className="w-4 h-4" />
           </button>
@@ -199,14 +199,14 @@ export const DiffViewer: React.FC<Props> = ({
               <button
                 onClick={() => jumpHunk(-1)}
                 className="px-1.5 py-1 bg-[#24262f] hover:bg-[#313440] text-[#b5b9c7] cursor-pointer"
-                title="Hunk précédent"
+                title="Previous hunk"
               >
                 <ArrowUp className="w-3.5 h-3.5" />
               </button>
               <button
                 onClick={() => jumpHunk(1)}
                 className="px-1.5 py-1 bg-[#24262f] hover:bg-[#313440] border-l border-[#383b48] text-[#b5b9c7] cursor-pointer"
-                title="Hunk suivant"
+                title="Next hunk"
               >
                 <ArrowDown className="w-3.5 h-3.5" />
               </button>
@@ -247,19 +247,19 @@ export const DiffViewer: React.FC<Props> = ({
       <div className="flex-1 overflow-auto font-mono-code text-[12px] leading-[20px] bg-[#1b1c22]">
         {loading ? (
           <div className="p-8 text-center text-xs text-[#8d91a0]">
-            Chargement du diff...
+            Loading diff...
           </div>
         ) : !diff ? (
           <div className="p-8 text-center text-xs text-[#8d91a0]">
-            Impossible de charger le diff.
+            Unable to load diff.
           </div>
         ) : diff.isBinary ? (
           <div className="p-8 text-center text-xs text-[#8d91a0]">
-            Fichier binaire modifié (aperçu texte non disponible).
+            Binary file modified (text preview unavailable).
           </div>
         ) : diff.hunks.length === 0 ? (
           <div className="p-8 text-center text-xs text-[#8d91a0]">
-            Aucune différence textuelle (fichier vide, permissions ou renommage pur).
+            No textual differences (empty file, mode change, or pure rename).
           </div>
         ) : (
           diff.hunks.map((hunk) => (

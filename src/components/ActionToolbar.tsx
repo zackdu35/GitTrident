@@ -99,7 +99,7 @@ export const ActionToolbar: React.FC<Props> = ({
             </span>
             <div className="flex items-center gap-1 text-[12.5px] font-bold text-white leading-tight">
               <span className="truncate max-w-[140px]">
-                {repo ? repo.name : "Aucun dépôt"}
+                {repo ? repo.name : "No Repository"}
               </span>
               <SolidCaretDown className="w-2.5 h-2.5 text-[#9da1b0]" />
             </div>
@@ -118,13 +118,13 @@ export const ActionToolbar: React.FC<Props> = ({
                 className="w-full px-3 py-1.5 text-left hover:bg-[#323542] flex items-center gap-2 text-[#64b5f6] font-medium cursor-pointer"
               >
                 <FolderOpen className="w-3.5 h-3.5" />
-                Ouvrir un dossier local...
+                Open local folder...
               </button>
               {workspace.recentRepos.length > 0 && (
                 <>
                   <div className="my-1 border-t border-[#343744]" />
                   <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#848897]">
-                    Dépôts récents
+                    Recent Repositories
                   </div>
                   {workspace.recentRepos.map((rPath) => {
                     const base = pathBasename(rPath);
@@ -189,7 +189,7 @@ export const ActionToolbar: React.FC<Props> = ({
                 autoFocus
                 value={branchFilter}
                 onChange={(e) => setBranchFilter(e.target.value)}
-                placeholder="Changer de branche..."
+                placeholder="Switch branch..."
                 className="w-full px-2.5 py-1.5 mb-1.5 rounded bg-[#17181d] border border-[#353844] text-white text-xs focus:outline-none focus:border-[#4b83d6]"
               />
               <div className="max-h-60 overflow-y-auto">
@@ -229,7 +229,7 @@ export const ActionToolbar: React.FC<Props> = ({
                   }}
                   className="w-full px-2.5 py-1.5 rounded text-left text-[#6bd18a] hover:bg-[#323542] font-medium flex items-center gap-1.5 cursor-pointer"
                 >
-                  <GitBranch className="w-3.5 h-3.5" />+ Créer une nouvelle branche
+                  <GitBranch className="w-3.5 h-3.5" />+ Create new branch
                 </button>
               </div>
             </div>
@@ -251,7 +251,7 @@ export const ActionToolbar: React.FC<Props> = ({
           disabled={!repo || !repo.canUndo || !!busyLabel}
           onClick={onUndo}
           tooltip={
-            repo?.undoLabel ? `Annuler : ${repo.undoLabel}` : "Rien à annuler"
+            repo?.undoLabel ? `Undo: ${repo.undoLabel}` : "Nothing to undo"
           }
         />
         <ToolbarButton
@@ -260,7 +260,7 @@ export const ActionToolbar: React.FC<Props> = ({
           disabled={!repo || !repo.canRedo || !!busyLabel}
           onClick={onRedo}
           tooltip={
-            repo?.redoLabel ? `Rétablir : ${repo.redoLabel}` : "Rien à rétablir"
+            repo?.redoLabel ? `Redo: ${repo.redoLabel}` : "Nothing to redo"
           }
         />
 
@@ -272,7 +272,7 @@ export const ActionToolbar: React.FC<Props> = ({
             disabled={!repo || !!busyLabel}
             onClick={() => onPull(false)}
             badge={repo && repo.behind > 0 ? `${repo.behind}` : undefined}
-            tooltip="Pull depuis le remote (fast-forward si possible)"
+            tooltip="Pull from remote (fast-forward if possible)"
           />
           <button
             disabled={!repo || !!busyLabel}
@@ -283,7 +283,7 @@ export const ActionToolbar: React.FC<Props> = ({
               setShowPullMenu((v) => !v);
             }}
             className="h-10 px-1.5 rounded hover:bg-[#383b47] text-[#a5a9b8] hover:text-white disabled:opacity-30 cursor-pointer flex items-center"
-            title="Options Pull / Fetch"
+            title="Pull / Fetch options"
           >
             <SolidCaretDown className="w-2.5 h-2.5" />
           </button>
@@ -330,7 +330,7 @@ export const ActionToolbar: React.FC<Props> = ({
           disabled={!repo || !!busyLabel}
           onClick={() => onPush(false)}
           badge={repo && repo.ahead > 0 ? `${repo.ahead}` : undefined}
-          tooltip="Push vers origin"
+          tooltip="Push to origin"
         />
 
         <ToolbarButton
@@ -338,7 +338,7 @@ export const ActionToolbar: React.FC<Props> = ({
           icon={<BranchIcon />}
           disabled={!repo || !!busyLabel}
           onClick={onPromptCreateBranch}
-          tooltip="Créer une nouvelle branche"
+          tooltip="Create a new branch"
         />
 
         <ToolbarButton
@@ -346,7 +346,7 @@ export const ActionToolbar: React.FC<Props> = ({
           icon={<StashIcon />}
           disabled={!repo || dirtyCount === 0 || !!busyLabel}
           onClick={onStash}
-          tooltip="Stash les modifications locales"
+          tooltip="Stash local changes"
         />
 
         <ToolbarButton
@@ -354,7 +354,7 @@ export const ActionToolbar: React.FC<Props> = ({
           icon={<PopStashIcon />}
           disabled={!repo || repo.stashes.length === 0 || !!busyLabel}
           onClick={onPopStash}
-          tooltip="Pop le dernier Stash"
+          tooltip="Pop latest stash"
         />
 
         <div className="h-8 w-[1px] bg-[#3f4250] mx-1.5" />
@@ -364,7 +364,7 @@ export const ActionToolbar: React.FC<Props> = ({
           icon={<TerminalPromptIcon />}
           disabled={!repo}
           onClick={onOpenTerminal}
-          tooltip="Ouvrir le terminal système dans ce dépôt"
+          tooltip="Open system terminal in repository"
         />
       </div>
 
@@ -382,7 +382,7 @@ export const ActionToolbar: React.FC<Props> = ({
           icon={<ActionsSparkleIcon />}
           disabled={false}
           onClick={onOpenActionsPalette}
-          tooltip={`Palette d'actions rapides (${modKey("K")})`}
+          tooltip={`Quick actions palette (${modKey("K")})`}
         />
         <ToolbarButton
           label="Search"
@@ -390,7 +390,7 @@ export const ActionToolbar: React.FC<Props> = ({
           disabled={!repo}
           active={searchOpen}
           onClick={onToggleSearch}
-          tooltip={`Rechercher un commit, auteur ou SHA (${modKey("F")})`}
+          tooltip={`Search commits, authors, or SHA (${modKey("F")})`}
         />
       </div>
     </div>

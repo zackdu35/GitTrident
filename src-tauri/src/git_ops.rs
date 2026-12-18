@@ -89,7 +89,7 @@ pub async fn run_git(repo_path: &str, args: &[&str]) -> Result<String, String> {
     let output = cmd
         .output()
         .await
-        .map_err(|e| format!("Échec d'exécution de git : {e}"))?;
+        .map_err(|e| format!("Failed to execute git: {e}"))?;
 
     if output.status.success() {
         Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
@@ -116,19 +116,19 @@ pub async fn run_git_with_stdin(
 
     let mut child = cmd
         .spawn()
-        .map_err(|e| format!("Échec de lancement de git : {e}"))?;
+        .map_err(|e| format!("Failed to spawn git: {e}"))?;
 
     if let Some(mut stdin) = child.stdin.take() {
         stdin
             .write_all(input.as_bytes())
             .await
-            .map_err(|e| format!("Échec d'écriture du patch vers git : {e}"))?;
+            .map_err(|e| format!("Failed to write patch to git stdin: {e}"))?;
     }
 
     let output = child
         .wait_with_output()
         .await
-        .map_err(|e| format!("Erreur d'attente git : {e}"))?;
+        .map_err(|e| format!("Failed waiting for git process: {e}"))?;
 
     if output.status.success() {
         Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
@@ -236,7 +236,7 @@ pub fn current_head_ref_or_sha(repo_path: &str) -> Option<String> {
 pub async fn execute_undo(repo_path: &str, manager: &UndoManager) -> Result<String, String> {
     let record = manager
         .pop_undo(repo_path)
-        .ok_or_else(|| "Aucune action à annuler.".to_string())?;
+        .ok_or_else(|| "Nothing to undo.".to_string())?;
 
     let res = match &record.kind {
         UndoActionKind::SoftReset { before_sha, .. } => {
@@ -260,7 +260,7 @@ pub async fn execute_undo(repo_path: &str, manager: &UndoManager) -> Result<Stri
 
     match res {
         Ok(_) => {
-            let msg = format!("Annulé : {}", record.label);
+            let msg = format!("Undone: {}", record.label);
             manager.push_redo(repo_path, record);
             Ok(msg)
         }
@@ -274,7 +274,7 @@ pub async fn execute_undo(repo_path: &str, manager: &UndoManager) -> Result<Stri
 pub async fn execute_redo(repo_path: &str, manager: &UndoManager) -> Result<String, String> {
     let record = manager
         .pop_redo(repo_path)
-        .ok_or_else(|| "Aucune action à rétablir.".to_string())?;
+        .ok_or_else(|| "Nothing to redo.".to_string())?;
 
     let res = match &record.kind {
         UndoActionKind::SoftReset { after_sha, .. } => {
@@ -294,7 +294,7 @@ pub async fn execute_redo(repo_path: &str, manager: &UndoManager) -> Result<Stri
 
     match res {
         Ok(_) => {
-            let msg = format!("Rétabli : {}", record.label);
+            let msg = format!("Redone: {}", record.label);
             manager.push_undo_without_clearing_redo(repo_path, record);
             Ok(msg)
         }
@@ -368,7 +368,7 @@ pub async fn append_to_gitignore(repo_path: &str, file_path: &str) -> Result<(),
     updated.push('\n');
     tokio::fs::write(&gi_path, updated)
         .await
-        .map_err(|e| format!("Impossible de mettre à jour .gitignore : {e}"))
+        .map_err(|e| format!("Failed to update .gitignore: {e}"))
 }
 
 pub async fn open_file_in_os_default(repo_path: &str, file_path: &str) -> Result<(), String> {
@@ -380,7 +380,7 @@ pub async fn open_file_in_os_default(repo_path: &str, file_path: &str) -> Result
         Command::new("open")
             .arg(&full_str)
             .spawn()
-            .map_err(|e| format!("Impossible d'ouvrir le fichier : {e}"))?;
+            .map_err(|e| format!("Failed to open file: {e}"))?;
         return Ok(());
     }
 
@@ -390,7 +390,7 @@ pub async fn open_file_in_os_default(repo_path: &str, file_path: &str) -> Result
         cmd.args(["/C", "start", "", &full_str])
             .creation_flags(CREATE_NO_WINDOW);
         cmd.spawn()
-            .map_err(|e| format!("Impossible d'ouvrir le fichier : {e}"))?;
+            .map_err(|e| format!("Failed to open file: {e}"))?;
         return Ok(());
     }
 
@@ -399,7 +399,7 @@ pub async fn open_file_in_os_default(repo_path: &str, file_path: &str) -> Result
         Command::new("xdg-open")
             .arg(&full_str)
             .spawn()
-            .map_err(|e| format!("Impossible d'ouvrir le fichier : {e}"))?;
+            .map_err(|e| format!("Failed to open file: {e}"))?;
         return Ok(());
     }
 }
@@ -413,7 +413,7 @@ pub async fn reveal_file_in_file_manager(repo_path: &str, file_path: &str) -> Re
         Command::new("open")
             .args(["-R", &full_str])
             .spawn()
-            .map_err(|e| format!("Impossible d'ouvrir dans le Finder : {e}"))?;
+            .map_err(|e| format!("Failed to reveal file in Finder: {e}"))?;
         return Ok(());
     }
 
@@ -422,7 +422,7 @@ pub async fn reveal_file_in_file_manager(repo_path: &str, file_path: &str) -> Re
         Command::new("explorer")
             .arg(format!("/select,{full_str}"))
             .spawn()
-            .map_err(|e| format!("Impossible d'ouvrir dans l'Explorateur : {e}"))?;
+            .map_err(|e| format!("Failed to reveal file in Explorer: {e}"))?;
         return Ok(());
     }
 
@@ -436,7 +436,7 @@ pub async fn reveal_file_in_file_manager(repo_path: &str, file_path: &str) -> Re
         Command::new("xdg-open")
             .arg(&parent)
             .spawn()
-            .map_err(|e| format!("Impossible d'ouvrir le dossier : {e}"))?;
+            .map_err(|e| format!("Failed to open folder: {e}"))?;
         return Ok(());
     }
 }
@@ -450,7 +450,7 @@ pub async fn open_in_terminal(repo_path: &str) -> Result<(), String> {
         Command::new("open")
             .args(["-a", app, repo_path])
             .spawn()
-            .map_err(|e| format!("Impossible d'ouvrir {app} : {e}"))?;
+            .map_err(|e| format!("Failed to open {app}: {e}"))?;
         return Ok(());
     }
 
@@ -472,7 +472,7 @@ pub async fn open_in_terminal(repo_path: &str) -> Result<(), String> {
             .creation_flags(CREATE_NO_WINDOW);
         fallback
             .spawn()
-            .map_err(|e| format!("Impossible d'ouvrir PowerShell : {e}"))?;
+            .map_err(|e| format!("Failed to open PowerShell: {e}"))?;
         return Ok(());
     }
 
@@ -481,7 +481,7 @@ pub async fn open_in_terminal(repo_path: &str) -> Result<(), String> {
         Command::new("x-terminal-emulator")
             .current_dir(repo_path)
             .spawn()
-            .map_err(|e| format!("Impossible d'ouvrir le terminal : {e}"))?;
+            .map_err(|e| format!("Failed to open terminal: {e}"))?;
         return Ok(());
     }
 }
@@ -598,7 +598,7 @@ mod tests {
         undo.record(
             &p,
             UndoRecord {
-                label: "Création branche feat/undo-test".to_string(),
+                label: "Create branch feat/undo-test".to_string(),
                 kind: UndoActionKind::BranchCreated {
                     branch_name: "feat/undo-test".to_string(),
                     prev_ref,

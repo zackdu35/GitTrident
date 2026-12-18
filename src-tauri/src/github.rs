@@ -33,7 +33,7 @@ pub async fn resolve_github_token(saved_pat: Option<&str>) -> Option<(String, &'
 fn github_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .build()
-        .map_err(|e| format!("Erreur client HTTP : {e}"))
+        .map_err(|e| format!("HTTP client error: {e}"))
 }
 
 #[derive(Deserialize)]
@@ -62,7 +62,7 @@ pub async fn check_github_auth(saved_pat: Option<&str>) -> Result<GitHubAuthStat
         .header(AUTHORIZATION, format!("Bearer {token}"))
         .send()
         .await
-        .map_err(|e| format!("Impossible de joindre GitHub : {e}"))?;
+        .map_err(|e| format!("Failed to reach GitHub: {e}"))?;
 
     if !resp.status().is_success() {
         return Ok(GitHubAuthStatus {
@@ -100,7 +100,7 @@ struct RawGhRepo {
 pub async fn fetch_user_repos(saved_pat: Option<&str>) -> Result<Vec<GitHubRepoItem>, String> {
     let (token, _) = resolve_github_token(saved_pat)
         .await
-        .ok_or_else(|| "Non connecté à GitHub (connecte `gh auth login` ou ajoute un Token GitHub).".to_string())?;
+        .ok_or_else(|| "Not connected to GitHub (run `gh auth login` or add a Personal Access Token).".to_string())?;
 
     let client = github_client()?;
     let resp = client
@@ -110,11 +110,11 @@ pub async fn fetch_user_repos(saved_pat: Option<&str>) -> Result<Vec<GitHubRepoI
         .header(AUTHORIZATION, format!("Bearer {token}"))
         .send()
         .await
-        .map_err(|e| format!("Erreur réseau GitHub : {e}"))?;
+        .map_err(|e| format!("GitHub network error: {e}"))?;
 
     if !resp.status().is_success() {
         let txt = resp.text().await.unwrap_or_default();
-        return Err(format!("Erreur API GitHub : {txt}"));
+        return Err(format!("GitHub API error: {txt}"));
     }
 
     let raw_list: Vec<RawGhRepo> = resp.json().await.map_err(|e| e.to_string())?;
@@ -179,7 +179,7 @@ pub async fn fetch_repo_pull_requests(
     let resp = req
         .send()
         .await
-        .map_err(|e| format!("Erreur réseau GitHub PRs : {e}"))?;
+        .map_err(|e| format!("GitHub PR network error: {e}"))?;
 
     if !resp.status().is_success() {
         let status = resp.status();
@@ -216,7 +216,7 @@ pub async fn create_github_pull_request(
 ) -> Result<GitHubPullRequest, String> {
     let (token, _) = resolve_github_token(saved_pat)
         .await
-        .ok_or_else(|| "Authentification GitHub requise pour créer une Pull Request.".to_string())?;
+        .ok_or_else(|| "GitHub authentication is required to create a Pull Request.".to_string())?;
 
     let client = github_client()?;
     let url = format!("https://api.github.com/repos/{slug}/pulls");
@@ -236,11 +236,11 @@ pub async fn create_github_pull_request(
         .json(&payload)
         .send()
         .await
-        .map_err(|e| format!("Échec création PR : {e}"))?;
+        .map_err(|e| format!("Failed to create PR: {e}"))?;
 
     if !resp.status().is_success() {
         let txt = resp.text().await.unwrap_or_default();
-        return Err(format!("Impossible de créer la PR : {txt}"));
+        return Err(format!("Unable to create PR: {txt}"));
     }
 
     let pr: RawGhPr = resp.json().await.map_err(|e| e.to_string())?;
@@ -267,12 +267,12 @@ pub async fn clone_repository(
     if !parent.exists() {
         tokio::fs::create_dir_all(parent)
             .await
-            .map_err(|e| format!("Impossible de créer le dossier parent : {e}"))?;
+            .map_err(|e| format!("Failed to create destination folder: {e}"))?;
     }
     let target = parent.join(folder_name);
     if target.exists() {
         return Err(format!(
-            "Le dossier '{}' existe déjà.",
+            "Folder '{}' already exists.",
             target.to_string_lossy()
         ));
     }

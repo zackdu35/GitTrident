@@ -62,7 +62,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Git Trident ${{ github.ref_name }}"
-          releaseBody: "Installeurs Desktop natifs pour **macOS** (`.dmg`) et **Windows** (`-setup.exe` / `.msi`)."
+          releaseBody: "Native desktop installers for **macOS** (`.dmg`) and **Windows** (`-setup.exe` / `.msi`)."
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}

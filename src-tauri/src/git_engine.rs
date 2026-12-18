@@ -53,7 +53,7 @@ pub fn load_repo_snapshot(
     redo_label: Option<String>,
 ) -> Result<RepoSnapshot, String> {
     let mut repo = Repository::open(repo_path)
-        .map_err(|e| format!("Impossible d'ouvrir le dépôt Git ({repo_path}) : {e}"))?;
+        .map_err(|e| format!("Failed to open Git repository ({repo_path}): {e}"))?;
 
     let name = Path::new(repo_path)
         .file_name()
@@ -63,16 +63,16 @@ pub fn load_repo_snapshot(
 
     let state_label = match repo.state() {
         RepositoryState::Clean => None,
-        RepositoryState::Merge => Some("MERGE EN COURS".to_string()),
-        RepositoryState::Revert | RepositoryState::RevertSequence => Some("REVERT EN COURS".to_string()),
+        RepositoryState::Merge => Some("MERGING".to_string()),
+        RepositoryState::Revert | RepositoryState::RevertSequence => Some("REVERTING".to_string()),
         RepositoryState::CherryPick | RepositoryState::CherryPickSequence => {
-            Some("CHERRY-PICK EN COURS".to_string())
+            Some("CHERRY-PICKING".to_string())
         }
         RepositoryState::Bisect => Some("BISECT".to_string()),
         RepositoryState::Rebase
         | RepositoryState::RebaseInteractive
-        | RepositoryState::RebaseMerge => Some("REBASE EN COURS".to_string()),
-        _ => Some("OPÉRATION EN COURS".to_string()),
+        | RepositoryState::RebaseMerge => Some("REBASING".to_string()),
+        _ => Some("OPERATION IN PROGRESS".to_string()),
     };
 
     // Determine HEAD state (handle unborn branch gracefully)
@@ -389,7 +389,7 @@ pub fn load_repo_snapshot(
             };
             let sha = oid.to_string();
             let short_sha = sha.chars().take(7).collect();
-            let summary = commit.summary().unwrap_or("(sans message)").to_string();
+            let summary = commit.summary().unwrap_or("(no message)").to_string();
             let full_msg = commit.message().unwrap_or("");
             let body = full_msg
                 .lines()
@@ -400,7 +400,7 @@ pub fn load_repo_snapshot(
                 .to_string();
 
             let author = commit.author();
-            let author_name = author.name().unwrap_or("Inconnu").to_string();
+            let author_name = author.name().unwrap_or("Unknown").to_string();
             let author_email = author.email().unwrap_or("").to_string();
             let avatar_hash = md5_hex(&author_email);
             let timestamp = commit.time().seconds();
@@ -460,7 +460,7 @@ pub fn load_repo_snapshot(
 
 pub fn load_commit_detail(repo_path: &str, sha: &str) -> Result<CommitDetail, String> {
     let repo = Repository::open(repo_path).map_err(|e| e.to_string())?;
-    let oid = Oid::from_str(sha).map_err(|e| format!("SHA invalide : {e}"))?;
+    let oid = Oid::from_str(sha).map_err(|e| format!("Invalid SHA: {e}"))?;
     let commit = repo.find_commit(oid).map_err(|e| e.to_string())?;
 
     let commit_tree = commit.tree().map_err(|e| e.to_string())?;
@@ -497,7 +497,7 @@ pub fn load_commit_detail(repo_path: &str, sha: &str) -> Result<CommitDetail, St
     }
 
     let author = commit.author();
-    let author_name = author.name().unwrap_or("Inconnu").to_string();
+    let author_name = author.name().unwrap_or("Unknown").to_string();
     let author_email = author.email().unwrap_or("").to_string();
     let full_msg = commit.message().unwrap_or("");
     let body = full_msg

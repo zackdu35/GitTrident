@@ -130,12 +130,12 @@ export const CommitGraph: React.FC<Props> = ({
             autoFocus
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Rechercher un commit, branche, auteur ou SHA..."
+            placeholder="Search commits, branches, authors, or SHA..."
             className="flex-1 bg-transparent text-xs text-white placeholder-[#747888] focus:outline-none"
           />
           {q && (
             <span className="text-[11px] text-[#8d91a0]">
-              {visibleCommits.length} résultat(s)
+              {visibleCommits.length} result{visibleCommits.length === 1 ? "" : "s"}
             </span>
           )}
           <button
@@ -169,12 +169,12 @@ export const CommitGraph: React.FC<Props> = ({
         <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-[#858999]">
           <GitBranch className="w-9 h-9 text-[#29b6c7] mb-3 opacity-75" />
           <div className="text-sm font-semibold text-white mb-1">
-            Dépôt initialisé sans aucun commit
+            Repository initialized with no commits yet
           </div>
           <div className="text-xs max-w-sm">
-            Ajoute ou modifie des fichiers dans{" "}
+            Add or edit files in{" "}
             <span className="text-[#d4d6df] font-mono-code">{repo.path}</span>{" "}
-            pour faire apparaître <span className="text-[#29b6c7]">// WIP</span>.
+            to start working on <span className="text-[#15a0bf]">// WIP</span>.
           </div>
         </div>
       )}
@@ -435,35 +435,35 @@ export const CommitGraph: React.FC<Props> = ({
           </div>
 
           <CtxItem
-            label="Créer une branche ici..."
+            label="Create branch here..."
             onClick={() => {
               onCreateBranchAt(ctxMenu.commit.sha);
               setCtxMenu(null);
             }}
           />
           <CtxItem
-            label="Checkout ce commit (detached)"
+            label="Checkout this commit (detached)"
             onClick={() => {
               onCheckoutCommit(ctxMenu.commit.sha);
               setCtxMenu(null);
             }}
           />
           <CtxItem
-            label="Cherry-pick ce commit"
+            label="Cherry-pick commit"
             onClick={() => {
               onCherryPick(ctxMenu.commit.sha);
               setCtxMenu(null);
             }}
           />
           <CtxItem
-            label="Revert ce commit"
+            label="Revert commit"
             onClick={() => {
               onRevertCommit(ctxMenu.commit.sha);
               setCtxMenu(null);
             }}
           />
           <CtxItem
-            label="Créer un tag ici..."
+            label="Create tag here..."
             onClick={() => {
               onCreateTagAt(ctxMenu.commit.sha);
               setCtxMenu(null);
@@ -472,17 +472,17 @@ export const CommitGraph: React.FC<Props> = ({
 
           <div className="my-1 border-t border-[#343744]" />
           <div className="px-3 py-0.5 text-[10px] uppercase tracking-wider text-[#858999]">
-            Reset {repo.headBranch || "HEAD"} vers ce commit
+            Reset {repo.headBranch || "HEAD"} to this commit
           </div>
           <CtxItem
-            label="Reset Soft (garder les modifs en stage)"
+            label="Soft — keep all changes staged"
             onClick={() => {
               onResetToCommit(ctxMenu.commit.sha, "soft");
               setCtxMenu(null);
             }}
           />
           <CtxItem
-            label="Reset Mixed (garder les modifs non stagées)"
+            label="Mixed — keep changes unstaged"
             onClick={() => {
               onResetToCommit(ctxMenu.commit.sha, "mixed");
               setCtxMenu(null);
@@ -490,7 +490,7 @@ export const CommitGraph: React.FC<Props> = ({
           />
           <CtxItem
             danger
-            label="Reset Hard (écraser toutes les modifs)"
+            label="Hard — discard all changes"
             onClick={() => {
               onResetToCommit(ctxMenu.commit.sha, "hard");
               setCtxMenu(null);
@@ -500,10 +500,10 @@ export const CommitGraph: React.FC<Props> = ({
           <div className="my-1 border-t border-[#343744]" />
           <CtxItem
             icon={<Copy className="w-3.5 h-3.5" />}
-            label="Copier le SHA complet"
+            label="Copy full commit SHA"
             onClick={() => {
               navigator.clipboard.writeText(ctxMenu.commit.sha);
-              onToast(`SHA copié : ${ctxMenu.commit.shortSha}`);
+              onToast(`Copied SHA: ${ctxMenu.commit.shortSha}`);
               setCtxMenu(null);
             }}
           />

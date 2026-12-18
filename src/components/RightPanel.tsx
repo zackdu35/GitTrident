@@ -228,8 +228,8 @@ export const RightPanel: React.FC<Props> = ({
   // -------------------------------------------------------------------------
   if (mode === "COMMIT" && commitDetail) {
     const dt = new Date(commitDetail.timestamp * 1000);
-    const formattedDate = `${dt.toLocaleDateString("fr-FR")} @ ${dt.toLocaleTimeString(
-      "fr-FR",
+    const formattedDate = `${dt.toLocaleDateString("en-US")} @ ${dt.toLocaleTimeString(
+      "en-US",
       { hour: "2-digit", minute: "2-digit" }
     )}`;
     const modCount = commitDetail.files.filter((f) => f.status === "M").length;
@@ -266,13 +266,13 @@ export const RightPanel: React.FC<Props> = ({
           <button
             onClick={() => {
               navigator.clipboard.writeText(commitDetail.sha);
-              onToast(`SHA copié : ${commitDetail.shortSha}`);
+              onToast(`Copied SHA: ${commitDetail.shortSha}`);
             }}
             className="px-2 py-0.5 rounded hover:bg-[#333642] text-[#9fa3b2] hover:text-white flex items-center gap-1 text-[11px] cursor-pointer"
-            title="Copier le SHA complet"
+            title="Copy full SHA"
           >
             <Copy className="w-3 h-3" />
-            <span>Copier</span>
+            <span>Copy</span>
           </button>
         </div>
 
@@ -446,7 +446,7 @@ export const RightPanel: React.FC<Props> = ({
             type="button"
             disabled={busy || totalDirty === 0}
             onClick={onDiscardAll}
-            title="Discard all changes (supprimer toutes les modifications en cours)"
+            title="Discard all changes"
             className="w-[22px] h-[22px] rounded-[3px] bg-[#462126] hover:bg-[#5f2b32] border border-[#963d47] text-[#f4ccd0] flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -723,7 +723,7 @@ const PathTreeToolbar: React.FC<{
     <button
       onClick={onToggleSort}
       className="p-1 rounded hover:bg-[#2e303a] text-[#8f93a3] hover:text-white cursor-pointer"
-      title="Inverser le tri alphabétique"
+      title="Toggle alphabetical sort"
     >
       <ArrowDownAZ className="w-3.5 h-3.5" />
     </button>
@@ -921,7 +921,7 @@ const FileContextMenuPopup: React.FC<{
       label="Copy file path"
       onClick={() => {
         navigator.clipboard.writeText(menu.file.path);
-        onToast(`Chemin copié : ${menu.file.path}`);
+        onToast(`Copied path: ${menu.file.path}`);
         onClose();
       }}
     />

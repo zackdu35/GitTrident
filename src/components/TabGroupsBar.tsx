@@ -127,7 +127,7 @@ export const TabGroupsBar: React.FC<Props> = ({
                     ? "bg-[#2e303a] text-white font-medium border border-[#424554]"
                     : "text-[#8e92a1] hover:text-[#d8dae2] hover:bg-[#262831] border border-transparent"
                 }`}
-                title={`Groupe "${grp.name}" (${count} dépôt${count > 1 ? "s" : ""}) — Clic droit pour éditer`}
+                title={`Group "${grp.name}" (${count} repo${count === 1 ? "" : "s"}) — Right-click to edit`}
               >
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
@@ -146,7 +146,7 @@ export const TabGroupsBar: React.FC<Props> = ({
               setShowNewGroup((v) => !v);
             }}
             className="p-1 rounded text-[#7c8192] hover:text-white hover:bg-[#2a2c35] transition-colors cursor-pointer"
-            title="Nouveau groupe d'onglets"
+            title="New tab group"
           >
             <Plus className="w-3 h-3" />
           </button>
@@ -171,7 +171,7 @@ export const TabGroupsBar: React.FC<Props> = ({
                     ? "bg-[#2b2d36] text-white font-semibold"
                     : "bg-transparent text-[#8c909f] hover:bg-[#252730] hover:text-[#d2d5df]"
                 }`}
-                title={`${tab.path}\nClic droit pour déplacer dans un autre groupe`}
+                title={`${tab.path}\nRight-click to move to another group`}
               >
                 {isTabActive && activeGroup && (
                   <span
@@ -198,7 +198,7 @@ export const TabGroupsBar: React.FC<Props> = ({
                       ? "opacity-75 hover:opacity-100"
                       : "opacity-0 group-hover:opacity-80"
                   }`}
-                  title="Fermer l'onglet"
+                  title="Close tab"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -209,7 +209,7 @@ export const TabGroupsBar: React.FC<Props> = ({
           <button
             onClick={onOpenLocalRepoDialog}
             className="h-[26px] w-[26px] mb-[2px] ml-0.5 rounded flex items-center justify-center text-[#8c909f] hover:text-white hover:bg-[#2b2d36] transition-colors shrink-0 cursor-pointer"
-            title={`Ouvrir un dépôt dans "${activeGroup?.name || "ce groupe"}"`}
+            title={`Open a repository in "${activeGroup?.name || "this group"}"`}
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
@@ -228,8 +228,8 @@ export const TabGroupsBar: React.FC<Props> = ({
           className="flex items-center gap-1.5 px-2 py-1 rounded hover:bg-[#2a2c35] text-[11px] text-[#c7cad5] transition-colors cursor-pointer"
           title={
             githubStatus.connected
-              ? `GitHub connecté : @${githubStatus.username} — Cliquer pour cloner ou gérer`
-              : "Connecter GitHub"
+              ? `GitHub connected: @${githubStatus.username} — Click to clone or manage`
+              : "Connect GitHub"
           }
         >
           <GitHubIcon className="w-3.5 h-3.5 text-[#c7cad5]" />
@@ -251,21 +251,21 @@ export const TabGroupsBar: React.FC<Props> = ({
             <button
               onClick={() => getCurrentWindow().minimize()}
               className="w-8 h-7 flex items-center justify-center rounded hover:bg-[#2f323d] text-[#a5a9b7] hover:text-white cursor-pointer"
-              title="Réduire"
+              title="Minimize"
             >
               <Minus className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => getCurrentWindow().toggleMaximize()}
               className="w-8 h-7 flex items-center justify-center rounded hover:bg-[#2f323d] text-[#a5a9b7] hover:text-white cursor-pointer"
-              title="Agrandir / Restaurer"
+              title="Maximize / Restore"
             >
               <Square className="w-3 h-3" />
             </button>
             <button
               onClick={() => getCurrentWindow().close()}
               className="w-8 h-7 flex items-center justify-center rounded hover:bg-[#c42b1c] text-[#a5a9b7] hover:text-white cursor-pointer"
-              title="Fermer"
+              title="Close"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -281,13 +281,13 @@ export const TabGroupsBar: React.FC<Props> = ({
           className="absolute top-9 left-4 bg-[#252730] border border-[#3c3f4d] rounded-md shadow-2xl p-3 w-64 z-50"
         >
           <div className="text-xs font-semibold text-white mb-2">
-            Nouveau groupe d'onglets
+            New Tab Group
           </div>
           <input
             autoFocus
             value={groupName}
             onChange={(e) => setGroupName(e.target.value)}
-            placeholder="Ex: Perso, Pro, Clients..."
+            placeholder="e.g. Personal, Work, Clients..."
             className="w-full px-2.5 py-1.5 rounded bg-[#17181d] border border-[#353844] text-white text-xs focus:outline-none focus:border-[#4b83d6] mb-2.5"
           />
           <div className="flex items-center gap-1.5 mb-3">
@@ -309,13 +309,13 @@ export const TabGroupsBar: React.FC<Props> = ({
               onClick={() => setShowNewGroup(false)}
               className="px-2.5 py-1 rounded text-[#9fa3b2] hover:bg-[#313440] cursor-pointer"
             >
-              Annuler
+              Cancel
             </button>
             <button
               type="submit"
               className="px-3 py-1 rounded bg-[#2d5a3f] border border-[#458a5f] text-[#e6f9ed] font-semibold hover:brightness-110 cursor-pointer"
             >
-              Créer
+              Create
             </button>
           </div>
         </form>
@@ -329,7 +329,7 @@ export const TabGroupsBar: React.FC<Props> = ({
           className="absolute top-9 left-4 bg-[#252730] border border-[#3c3f4d] rounded-md shadow-2xl p-3 w-64 z-50"
         >
           <div className="text-xs font-semibold text-white mb-2">
-            Modifier le groupe
+            Edit Tab Group
           </div>
           <input
             autoFocus
@@ -360,13 +360,13 @@ export const TabGroupsBar: React.FC<Props> = ({
               onClick={() => setEditingGroup(null)}
               className="px-2.5 py-1 rounded text-[#9fa3b2] hover:bg-[#313440] cursor-pointer"
             >
-              Annuler
+              Cancel
             </button>
             <button
               type="submit"
               className="px-3 py-1 rounded bg-[#2d5a3f] border border-[#458a5f] text-[#e6f9ed] font-semibold cursor-pointer"
             >
-              Enregistrer
+              Save
             </button>
           </div>
         </form>
@@ -387,7 +387,7 @@ export const TabGroupsBar: React.FC<Props> = ({
             className="w-full px-3 py-1.5 text-left hover:bg-[#323542] flex items-center gap-2 text-[#d8dae2] cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5 text-[#5b8ef7]" />
-            Renommer / Couleur...
+            Rename / Color...
           </button>
           {workspace.groups.length > 1 && (
             <button
@@ -398,7 +398,7 @@ export const TabGroupsBar: React.FC<Props> = ({
               className="w-full px-3 py-1.5 text-left hover:bg-[#49252a] flex items-center gap-2 text-[#f08088] cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Supprimer ce groupe
+              Delete Group
             </button>
           )}
         </div>
@@ -413,7 +413,7 @@ export const TabGroupsBar: React.FC<Props> = ({
         >
           <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#888c9b] flex items-center gap-1.5">
             <ArrowRightLeft className="w-3 h-3" />
-            Déplacer vers un groupe
+            Move to Group
           </div>
           {workspace.groups
             .filter((g) => g.id !== tabContextMenu.tab.groupId)
@@ -442,7 +442,7 @@ export const TabGroupsBar: React.FC<Props> = ({
             className="w-full px-3 py-1.5 text-left hover:bg-[#49252a] flex items-center gap-2 text-[#f08088] cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
-            Fermer l'onglet
+            Close Tab
           </button>
         </div>
       )}

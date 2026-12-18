@@ -30,7 +30,7 @@ pub fn normalize_canonical_path(raw: &str) -> String {
 
 pub fn discover_git_root(raw_path: &str) -> Result<String, String> {
     let repo = Repository::discover(raw_path)
-        .map_err(|e| format!("Aucun dépôt Git trouvé dans '{raw_path}' : {e}"))?;
+        .map_err(|e| format!("No Git repository found in '{raw_path}': {e}"))?;
     let workdir = repo
         .workdir()
         .unwrap_or_else(|| repo.path())
@@ -64,20 +64,20 @@ fn default_workspace_state() -> WorkspaceState {
     let groups = vec![
         TabGroup {
             id: perso_id.clone(),
-            name: "Perso".to_string(),
-            color: "#00d8ff".to_string(),
+            name: "Personal".to_string(),
+            color: "#15a0bf".to_string(),
             icon: Some("user".to_string()),
         },
         TabGroup {
             id: pro_id,
-            name: "Pro".to_string(),
-            color: "#d965ff".to_string(),
+            name: "Work".to_string(),
+            color: "#9642c8".to_string(),
             icon: Some("briefcase".to_string()),
         },
         TabGroup {
             id: labo_id,
             name: "Open Source".to_string(),
-            color: "#2ecc71".to_string(),
+            color: "#2e9c74".to_string(),
             icon: Some("sparkles".to_string()),
         },
     ];

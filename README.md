@@ -1,38 +1,44 @@
 # Git Trident
 
-Client Git desktop rapide, léger et gratuit écrit en **Rust (Tauri v2 + `git2` + `tokio`)** et **React / TypeScript**, conçu pour **macOS** et **Windows** avec une interface sombre moderne orientée productivité.
+A fast, lightweight, free desktop Git client built with **Rust (Tauri v2 + `git2` + `tokio`)** and **React / TypeScript** for **macOS** and **Windows**.
 
-## Compatibilité Desktop (macOS & Windows)
+## Desktop Support (macOS & Windows)
 
-- **macOS** : utilise le `WKWebView` natif (`.app` / `.dmg`), détecte `iTerm` ou `Terminal.app`, et résout les outils installés via Homebrew / `/usr/local/bin`.
-- **Windows 10 / 11** : utilise `WebView2` natif (`-setup.exe` NSIS et `.msi`), lance **Windows Terminal (`wt.exe`)** ou **PowerShell**, détecte automatiquement *Git for Windows* et *GitHub CLI*, et exécute tous les sous-processus Git avec `CREATE_NO_WINDOW` (aucun flash de console noire).
-- **Icônes natives incluses** : `icon.icns` (macOS) et `icon.ico` (Windows) déjà générés dans `src-tauri/icons/`.
+- **macOS**: Uses native `WKWebView` (`.app` / `.dmg`) with overlay titlebar integration, detects `iTerm` or `Terminal.app`, and resolves Homebrew / `/usr/local/bin` binaries automatically.
+- **Windows 10 / 11**: Uses native `WebView2` (`-setup.exe` NSIS and `.msi`), launches **Windows Terminal (`wt.exe`)** or **PowerShell**, detects *Git for Windows* and *GitHub CLI* automatically, and spawns all Git subprocesses with `CREATE_NO_WINDOW` (no flashing console windows).
+- **Native App Icons**: Both `icon.icns` (macOS) and `icon.ico` (Windows) are bundled in `src-tauri/icons/`.
 
-## Fonctionnalités v1
+## Core Features
 
-- **Groupes d'onglets (Workspaces)** : organise tes dépôts par univers (`Perso`, `Pro`, `Open Source`, etc.) avec pastilles colorées, bascule en 1 clic et persistance locale automatique (`~/Library/Application Support` sur Mac, `%APPDATA%` sur Windows).
-- **Barre d'actions supérieure** : sélecteurs rapides `repository > branch`, **Undo / Redo**, **Pull / Fetch / Pull --rebase**, **Push** (avec auto `set-upstream`), **Branch**, **Stash / Pop**, **Terminal**, **Actions (`⌘K` / `Ctrl+K`)** et **Search (`⌘F` / `Ctrl+F`)**.
-- **Panneau gauche** : arborescence **LOCAL** & **REMOTE** par dossiers (`/`), **PULL REQUESTS** GitHub en direct, **TAGS** et **STASHES**.
-- **Graphe central multi-rails coloré** : calcul topologique DAG en Rust + rendu SVG virtualisé en courbes de Bézier, ligne dynamique `// WIP` et menus contextuels complets (Checkout, Branch, Cherry-pick, Revert, Reset Soft/Mixed/Hard, Tag).
-- **Staging & Diff Viewer** : panneau droit `Unstaged / Staged` + formulaire de commit (`Amend`, `⌘Entrée` / `Ctrl+Entrée`), et visualiseur de diff **Inline & Split (côte-à-côte)** avec **Stage / Unstage / Discard par Hunk**.
-- **Intégration GitHub zéro friction** : détection automatique de `gh` CLI (`gh auth token`) ou Personal Access Token, explorateur & clonage de repos GitHub en 1 clic, et création de Pull Requests.
+- **Workspace Tab Groups**: Organize repositories into color-coded groups (`Personal`, `Work`, `Open Source`, etc.) with 1-click switching, tab relocation, and automatic local persistence.
+- **Top Action Toolbar**: Quick `repository > branch` selectors, **Undo / Redo**, **Pull / Fetch / Pull --rebase**, **Push** (with automatic `--set-upstream`), **Branch**, **Stash / Pop**, **Terminal**, **Actions (`⌘K` / `Ctrl+K`)**, and **Search (`⌘F` / `Ctrl+F`)**.
+- **Collapsible Left Sidebar**: Folder-grouped **LOCAL** & **REMOTE** branch trees, live GitHub **PULL REQUESTS**, **TAGS**, and **STASHES**, auto-collapsing into a compact icon rail when inspecting diffs.
+- **3-Column Commit Graph**: Rust-computed topological multi-rail layout with dedicated `BRANCH / TAG`, `GRAPH` (circular author avatars ringed in branch color), and `COMMIT MESSAGE` columns, live `// WIP` indicator, and full commit context menus.
+- **Staging & Diff Viewer**: Right-side `Unstaged / Staged` lists (`Path` & `Tree` views), commit/amend card, file right-click menu (`Stage`, `Ignore`, `Stash file`, `Open`, `Show in Finder / Explorer`, `Discard / Delete`), and syntax-highlighted **Inline / Split** diff viewer with **Stage / Unstage / Discard Hunk**.
+- **Zero-Friction GitHub Integration**: Auto-detects local `gh` CLI credentials (`gh auth token`) or supports Personal Access Tokens to browse/clone repositories and view/create Pull Requests.
 
-## Développement & Build Local
+## Local Development, Tests & Builds
 
-### Sur macOS
+### Run Tests
+```bash
+npm test                                       # Frontend unit tests (Vitest)
+cargo test --manifest-path src-tauri/Cargo.toml # Rust unit & real-repo integration tests
+```
+
+### Build on macOS
 ```bash
 npm install
-npm run tauri dev      # Mode développement live
-npm run tauri build    # Génère .app et .dmg dans src-tauri/target/release/bundle/
+npm run tauri dev      # Live development mode
+npm run tauri build    # Builds .app and .dmg in src-tauri/target/release/bundle/
 ```
 
-### Sur Windows (avec Rust MSVC + Node.js + Git for Windows)
+### Build on Windows (Rust MSVC + Node.js + Git for Windows)
 ```powershell
 npm install
-npm run tauri dev      # Mode développement live
-npm run tauri build    # Génère -setup.exe (NSIS) et .msi dans src-tauri\target\release\bundle\
+npm run tauri dev      # Live development mode
+npm run tauri build    # Builds -setup.exe (NSIS) and .msi in src-tauri\target\release\bundle\
 ```
 
-## Build Automatique Multi-OS (GitHub Actions)
+## Automated Cross-Platform CI (GitHub Actions)
 
-Le workflow [`.github/workflows/build-desktop.yml`](.github/workflows/build-desktop.yml) compile automatiquement les installeurs **Windows (`.exe` & `.msi`)** et **macOS Apple Silicon + Intel (`.dmg`)** dans le cloud GitHub (via l'onglet *Actions → Build Desktop → Run workflow* ou en poussant un tag `git tag v0.1.0 && git push --tags`).
+[`.github/workflows/build-desktop.yml`](.github/workflows/build-desktop.yml) runs `npm test` and `cargo test`, then builds native **Windows (`.exe` & `.msi`)** and **macOS Apple Silicon + Intel (`.dmg`)** installers automatically on tag pushes (`v*`) or manual dispatch.

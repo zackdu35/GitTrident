@@ -62,7 +62,7 @@ export const CommandPalette: React.FC<Props> = ({ commands, onClose }) => {
                 onClose();
               }
             }}
-            placeholder="Exécuter une action Git Trident (Pull, Push, Branche, Groupe, GitHub...)"
+            placeholder="Run a Git Trident command (Pull, Push, Branch, Group, GitHub...)"
             className="flex-1 bg-transparent text-xs text-white placeholder-[#6b7486] focus:outline-none"
           />
           <button
@@ -76,7 +76,7 @@ export const CommandPalette: React.FC<Props> = ({ commands, onClose }) => {
         <div className="max-h-80 overflow-y-auto py-1.5">
           {filtered.length === 0 ? (
             <div className="px-4 py-6 text-center text-xs text-[#6e7788]">
-              Aucune commande correspondante
+              No matching commands
             </div>
           ) : (
             filtered.map((cmd, idx) => (

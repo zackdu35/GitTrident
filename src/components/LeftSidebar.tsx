@@ -153,7 +153,7 @@ export const LeftSidebar: React.FC<Props> = ({
         <button
           onClick={onToggleCollapse}
           className="p-1.5 rounded hover:bg-[#2e303a] text-[#9b9fae] hover:text-white cursor-pointer"
-          title="Déplier le panneau gauche"
+          title="Expand left sidebar"
         >
           <PanelLeftOpen className="w-4 h-4" />
         </button>
@@ -260,7 +260,7 @@ export const LeftSidebar: React.FC<Props> = ({
               ? "bg-[#2e4838] text-white font-medium"
               : "text-[#c3c6d1] hover:bg-[#2a2c35] hover:text-white"
           }`}
-          title={`${data.name}\nDouble-clic : Checkout • Clic droit : Options`}
+          title={`${data.name}\nDouble-click: Checkout • Right-click: Options`}
         >
           <div className="flex items-center gap-1.5 min-w-0">
             {data.isHead ? (
@@ -330,7 +330,7 @@ export const LeftSidebar: React.FC<Props> = ({
           }}
           style={{ paddingLeft: `${14 + depth * 12}px` }}
           className="py-[3.5px] pr-2.5 flex items-center gap-1.5 text-[11.5px] text-[#b9bdc9] hover:bg-[#2a2c35] hover:text-white cursor-pointer"
-          title={`${data.name}\nDouble-clic : Checkout & Track localement`}
+          title={`${data.name}\nDouble-click: Checkout & Track locally`}
         >
           <GitBranch className="w-3 h-3 text-[#7e8292] shrink-0" />
           <span className="truncate">{leaf}</span>
@@ -358,7 +358,7 @@ export const LeftSidebar: React.FC<Props> = ({
           <button
             onClick={onToggleCollapse}
             className="p-0.5 rounded hover:bg-[#2e303a] text-[#7f8393] hover:text-white cursor-pointer"
-            title="Réduire le panneau gauche"
+            title="Collapse left sidebar"
           >
             <PanelLeftClose className="w-3.5 h-3.5" />
           </button>
@@ -384,7 +384,7 @@ export const LeftSidebar: React.FC<Props> = ({
           count={repo.localBranches.length}
           open={openSections.local}
           onToggle={() => toggleSection("local")}
-          actionTitle="Créer une branche locale"
+          actionTitle="Create local branch"
           onAction={() => onCreateBranchFrom()}
         />
         {openSections.local && (
@@ -403,7 +403,7 @@ export const LeftSidebar: React.FC<Props> = ({
           <div className="pb-1.5">
             {Object.keys(remotesGrouped).length === 0 ? (
               <div className="px-4 py-1 text-[11px] text-[#6d7180] italic">
-                Aucun remote configuré
+                No remotes configured
               </div>
             ) : (
               Object.entries(remotesGrouped).map(([remoteName, tree]) => {
@@ -463,7 +463,7 @@ export const LeftSidebar: React.FC<Props> = ({
                   });
                 }}
                 className="px-3.5 py-[3.5px] flex items-center gap-1.5 text-[11.5px] text-[#c3c6d1] hover:bg-[#2a2c35] hover:text-white cursor-pointer"
-                title={`stash@{${st.index}}: ${st.message}\nClic droit : Pop / Apply / Drop`}
+                title={`stash@{${st.index}}: ${st.message}\nRight-click: Pop / Apply / Drop`}
               >
                 <Archive className="w-3 h-3 text-[#8a8e9e] shrink-0" />
                 <span className="truncate">
@@ -484,8 +484,8 @@ export const LeftSidebar: React.FC<Props> = ({
           onToggle={() => toggleSection("prs")}
           actionTitle={
             repo.githubSlug
-              ? "Créer une Pull Request sur GitHub"
-              : "Dépôt GitHub non détecté"
+              ? "Create Pull Request on GitHub"
+              : "GitHub remote not detected"
           }
           onAction={repo.githubSlug ? onOpenCreatePr : undefined}
         />
@@ -493,20 +493,20 @@ export const LeftSidebar: React.FC<Props> = ({
           <div className="pb-1.5">
             {!repo.githubSlug ? (
               <div className="px-4 py-1 text-[11px] text-[#6d7180] italic">
-                Remote GitHub non détecté
+                GitHub remote not detected
               </div>
             ) : loadingPrs ? (
               <div className="px-4 py-1 text-[11px] text-[#8d91a0]">
-                Chargement des PRs...
+                Loading pull requests...
               </div>
             ) : pullRequests.length === 0 ? (
               <div className="px-4 py-1 text-[11px] text-[#6d7180] flex items-center justify-between">
-                <span>Aucune PR ouverte</span>
+                <span>No open pull requests</span>
                 <button
                   onClick={onRefreshPrs}
                   className="text-[#5f87d9] hover:underline cursor-pointer"
                 >
-                  Rafraîchir
+                  Refresh
                 </button>
               </div>
             ) : (
@@ -515,7 +515,7 @@ export const LeftSidebar: React.FC<Props> = ({
                   key={pr.number}
                   onDoubleClick={() => onCheckoutRemote(`origin/${pr.headRef}`)}
                   className="px-3 py-1.5 hover:bg-[#2a2c35] flex items-start justify-between gap-1.5 text-[11.5px] cursor-pointer group"
-                  title={`PR #${pr.number} (${pr.headRef} -> ${pr.baseRef})\nDouble-clic pour checkout la branche`}
+                  title={`PR #${pr.number} (${pr.headRef} -> ${pr.baseRef})\nDouble-click to checkout branch`}
                 >
                   <div className="flex items-start gap-1.5 min-w-0">
                     <GitPullRequest className="w-3.5 h-3.5 text-[#49b36b] shrink-0 mt-0.5" />
@@ -535,7 +535,7 @@ export const LeftSidebar: React.FC<Props> = ({
                       openUrl(pr.htmlUrl);
                     }}
                     className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-[#383b48] text-[#9ea2b1] hover:text-white cursor-pointer"
-                    title="Ouvrir sur GitHub"
+                    title="Open on GitHub"
                   >
                     <ExternalLink className="w-3 h-3" />
                   </button>
@@ -603,14 +603,14 @@ export const LeftSidebar: React.FC<Props> = ({
               {!contextMenu.isHead && repo.headBranch && (
                 <>
                   <MenuBtn
-                    label={`Merge '${contextMenu.name}' dans '${repo.headBranch}'`}
+                    label={`Merge '${contextMenu.name}' into '${repo.headBranch}'`}
                     onClick={() => {
                       onMergeBranch(contextMenu.name);
                       setContextMenu(null);
                     }}
                   />
                   <MenuBtn
-                    label={`Rebase '${repo.headBranch}' sur '${contextMenu.name}'`}
+                    label={`Rebase '${repo.headBranch}' onto '${contextMenu.name}'`}
                     onClick={() => {
                       onRebaseOnto(contextMenu.name);
                       setContextMenu(null);
@@ -619,14 +619,14 @@ export const LeftSidebar: React.FC<Props> = ({
                 </>
               )}
               <MenuBtn
-                label="Créer une branche à partir d'ici..."
+                label="Create branch here..."
                 onClick={() => {
                   onCreateBranchFrom(contextMenu.name);
                   setContextMenu(null);
                 }}
               />
               <MenuBtn
-                label="Renommer la branche..."
+                label="Rename branch..."
                 onClick={() => {
                   onRenameBranch(contextMenu.name);
                   setContextMenu(null);
@@ -637,7 +637,7 @@ export const LeftSidebar: React.FC<Props> = ({
                   <div className="my-1 border-t border-[#343744]" />
                   <MenuBtn
                     danger
-                    label={`Supprimer '${contextMenu.name}'`}
+                    label={`Delete '${contextMenu.name}'`}
                     onClick={() => {
                       onDeleteBranch(contextMenu.name);
                       setContextMenu(null);
@@ -659,7 +659,7 @@ export const LeftSidebar: React.FC<Props> = ({
               />
               {repo.headBranch && (
                 <MenuBtn
-                  label={`Merge '${contextMenu.name}' dans '${repo.headBranch}'`}
+                  label={`Merge '${contextMenu.name}' into '${repo.headBranch}'`}
                   onClick={() => {
                     onMergeBranch(contextMenu.name);
                     setContextMenu(null);
@@ -667,7 +667,7 @@ export const LeftSidebar: React.FC<Props> = ({
                 />
               )}
               <MenuBtn
-                label="Créer une branche depuis ce remote..."
+                label="Create branch from remote..."
                 onClick={() => {
                   onCreateBranchFrom(contextMenu.name);
                   setContextMenu(null);
@@ -679,7 +679,7 @@ export const LeftSidebar: React.FC<Props> = ({
           {contextMenu.kind === "tag" && (
             <MenuBtn
               danger
-              label={`Supprimer le tag '${contextMenu.name}'`}
+              label={`Delete tag '${contextMenu.name}'`}
               onClick={() => {
                 onDeleteTag(contextMenu.name);
                 setContextMenu(null);
@@ -691,14 +691,14 @@ export const LeftSidebar: React.FC<Props> = ({
             contextMenu.stashIndex !== undefined && (
               <>
                 <MenuBtn
-                  label="Pop Stash (appliquer & retirer)"
+                  label="Pop Stash (apply & drop)"
                   onClick={() => {
                     onPopStash(contextMenu.stashIndex!);
                     setContextMenu(null);
                   }}
                 />
                 <MenuBtn
-                  label="Apply Stash (garder en réserve)"
+                  label="Apply Stash (keep in stash list)"
                   onClick={() => {
                     onApplyStash(contextMenu.stashIndex!);
                     setContextMenu(null);
@@ -707,7 +707,7 @@ export const LeftSidebar: React.FC<Props> = ({
                 <div className="my-1 border-t border-[#343744]" />
                 <MenuBtn
                   danger
-                  label="Supprimer ce Stash"
+                  label="Drop Stash"
                   onClick={() => {
                     onDropStash(contextMenu.stashIndex!);
                     setContextMenu(null);

@@ -290,7 +290,7 @@ export const App: React.FC = () => {
     const selected = await openDialog({
       directory: true,
       multiple: false,
-      title: "Ouvrir un dépôt Git local",
+      title: "Open Local Git Repository",
     });
     if (typeof selected === "string") {
       try {
@@ -306,13 +306,13 @@ export const App: React.FC = () => {
     const selected = await openDialog({
       directory: true,
       multiple: false,
-      title: "Choisir un dossier où initialiser un dépôt Git (git init)",
+      title: "Choose a folder to initialize a Git repository (git init)",
     });
     if (typeof selected === "string") {
       try {
         const ws = await api.initNewRepo(selected, workspace?.activeGroupId);
         setWorkspace(ws);
-        showToast("Nouveau dépôt Git initialisé !");
+        showToast("New Git repository initialized!");
       } catch (e: unknown) {
         showToast(String(e), true);
       }
@@ -324,15 +324,15 @@ export const App: React.FC = () => {
       if (!repo) return;
       setPromptDialog({
         title: fromRef
-          ? `Créer une branche depuis '${fromRef.slice(0, 18)}'`
-          : `Créer une branche depuis '${repo.headBranch || "HEAD"}'`,
-        placeholder: "Ex: feature/groupes-onglets",
-        submitLabel: "Créer & Checkout",
+          ? `Create branch from '${fromRef.slice(0, 18)}'`
+          : `Create branch from '${repo.headBranch || "HEAD"}'`,
+        placeholder: "e.g. feature/tab-groups",
+        submitLabel: "Create & Checkout",
         onConfirm: (branchName) => {
           runAction(
             "Branch...",
             () => api.createBranch(repo.path, branchName, fromRef, true),
-            `Branche '${branchName}' créée`
+            `Created branch '${branchName}'`
           );
         },
       });
@@ -368,10 +368,10 @@ export const App: React.FC = () => {
         e.preventDefault();
         if (e.shiftKey) {
           if (repo.canRedo) {
-            runAction("Redo...", () => api.redoAction(repo.path), "Action rétablie");
+            runAction("Redo...", () => api.redoAction(repo.path), "Action redone");
           }
         } else if (repo.canUndo) {
-          runAction("Undo...", () => api.undoAction(repo.path), "Action annulée");
+          runAction("Undo...", () => api.undoAction(repo.path), "Action undone");
         }
         return;
       }
@@ -406,19 +406,19 @@ export const App: React.FC = () => {
       {
         id: "open-repo",
         category: "Workspace",
-        label: "Ouvrir un dépôt Git local...",
+        label: "Open Local Git Repository...",
         action: handleOpenFolderDialog,
       },
       {
         id: "clone-gh",
         category: "GitHub",
-        label: "Cloner un dépôt depuis GitHub...",
+        label: "Clone Repository from GitHub...",
         action: () => setGithubModalTab("clone"),
       },
       {
         id: "gh-account",
         category: "GitHub",
-        label: "Configurer le compte GitHub",
+        label: "Configure GitHub Account",
         action: () => setGithubModalTab("account"),
       },
     ];
@@ -427,8 +427,8 @@ export const App: React.FC = () => {
       for (const g of workspace.groups) {
         cmds.push({
           id: `grp-${g.id}`,
-          category: "Groupe",
-          label: `Basculer vers l'espace "${g.name}"`,
+          category: "Group",
+          label: `Switch to Workspace "${g.name}"`,
           action: async () => setWorkspace(await api.selectTabGroup(g.id)),
         });
       }
@@ -441,14 +441,14 @@ export const App: React.FC = () => {
           category: "Git",
           label: "Fetch All (--prune)",
           action: () =>
-            runAction("Fetch...", () => api.fetchAll(repo.path), "Fetch terminé"),
+            runAction("Fetch...", () => api.fetchAll(repo.path), "Fetch completed"),
         },
         {
           id: "pull",
           category: "Git",
           label: "Pull (fast-forward)",
           action: () =>
-            runAction("Pull...", () => api.pullRepo(repo.path, false), "Pull terminé"),
+            runAction("Pull...", () => api.pullRepo(repo.path, false), "Pull completed"),
         },
         {
           id: "pull-rebase",
@@ -458,39 +458,39 @@ export const App: React.FC = () => {
             runAction(
               "Pull rebase...",
               () => api.pullRepo(repo.path, true),
-              "Pull --rebase terminé"
+              "Pull --rebase completed"
             ),
         },
         {
           id: "push",
           category: "Git",
-          label: "Push vers origin",
+          label: "Push to origin",
           action: () =>
-            runAction("Push...", () => api.pushRepo(repo.path, false), "Push réussi"),
+            runAction("Push...", () => api.pushRepo(repo.path, false), "Push succeeded"),
         },
         {
           id: "new-branch",
           category: "Git",
-          label: "Créer une nouvelle branche...",
+          label: "Create New Branch...",
           action: () => promptCreateBranch(),
         },
         {
           id: "stash",
           category: "Git",
-          label: "Stash les modifications locales",
+          label: "Stash Local Changes",
           action: () =>
-            runAction("Stash...", () => api.stashPush(repo.path), "Modifications mises en Stash"),
+            runAction("Stash...", () => api.stashPush(repo.path), "Changes stashed"),
         },
         {
           id: "terminal",
-          category: "Outils",
-          label: "Ouvrir le Terminal dans ce dépôt",
+          category: "Tools",
+          label: "Open Terminal in Repository",
           action: () => api.launchTerminal(repo.path),
         },
         {
           id: "search",
-          category: "Outils",
-          label: "Rechercher dans le graphe de commits",
+          category: "Tools",
+          label: "Search Commit Graph",
           shortcut: modKey("F"),
           action: () => setSearchOpen(true),
         }
@@ -500,7 +500,7 @@ export const App: React.FC = () => {
         cmds.push({
           id: "create-pr",
           category: "GitHub",
-          label: `Créer une Pull Request sur ${repo.githubSlug}`,
+          label: `Create Pull Request on ${repo.githubSlug}`,
           action: () => setGithubModalTab("pr"),
         });
       }
@@ -512,7 +512,7 @@ export const App: React.FC = () => {
   if (!workspace) {
     return (
       <div className="h-screen w-screen bg-[#16181d] flex items-center justify-center text-xs text-[#8d96a7]">
-        Chargement de Git Trident...
+        Loading Git Trident...
       </div>
     );
   }
@@ -556,30 +556,30 @@ export const App: React.FC = () => {
         searchOpen={searchOpen}
         onUndo={() =>
           repo &&
-          runAction("Undo...", () => api.undoAction(repo.path), "Action annulée")
+          runAction("Undo...", () => api.undoAction(repo.path), "Action undone")
         }
         onRedo={() =>
           repo &&
-          runAction("Redo...", () => api.redoAction(repo.path), "Action rétablie")
+          runAction("Redo...", () => api.redoAction(repo.path), "Action redone")
         }
         onPull={(rebase) =>
           repo &&
           runAction(
             rebase ? "Pull (rebase)..." : "Pull...",
             () => api.pullRepo(repo.path, rebase),
-            "Pull terminé"
+            "Pull completed"
           )
         }
         onFetchAll={() =>
           repo &&
-          runAction("Fetch All...", () => api.fetchAll(repo.path), "Fetch terminé")
+          runAction("Fetch All...", () => api.fetchAll(repo.path), "Fetch completed")
         }
         onPush={(force) =>
           repo &&
           runAction(
             "Push...",
             () => api.pushRepo(repo.path, !!force),
-            "Push effectué avec succès"
+            "Push succeeded"
           )
         }
         onPromptCreateBranch={() => promptCreateBranch()}
@@ -588,7 +588,7 @@ export const App: React.FC = () => {
           runAction(
             "Stash...",
             () => api.stashPush(repo.path),
-            "Modifications mises en Stash"
+            "Changes stashed"
           )
         }
         onPopStash={() =>
@@ -596,7 +596,7 @@ export const App: React.FC = () => {
           runAction(
             "Stash Pop...",
             () => api.stashPop(repo.path, 0),
-            "Stash restauré"
+            "Stash popped"
           )
         }
         onOpenTerminal={() => repo && api.launchTerminal(repo.path)}
@@ -612,7 +612,7 @@ export const App: React.FC = () => {
           runAction(
             `Checkout ${bName}...`,
             () => api.checkoutRef(repo.path, bName, false),
-            `Sur la branche '${bName}'`
+            `Switched to branch '${bName}'`
           )
         }
         onOpenRecentRepo={async (p) => {
@@ -644,10 +644,10 @@ export const App: React.FC = () => {
               </div>
               <div>
                 <h1 className="text-base font-bold text-white">
-                  Espace de travail « {activeGroup?.name} »
+                  Workspace &ldquo;{activeGroup?.name}&rdquo;
                 </h1>
                 <p className="text-xs text-[#8d96a7]">
-                  Ouvre ou clone un dépôt Git pour l'ajouter à ce groupe d'onglets.
+                  Open or clone a Git repository to add it to this tab group.
                 </p>
               </div>
             </div>
@@ -659,10 +659,10 @@ export const App: React.FC = () => {
               >
                 <FolderOpen className="w-5 h-5 text-[#00d8ff]" />
                 <div className="text-xs font-bold text-white">
-                  Ouvrir un dépôt
+                  Open Repository
                 </div>
                 <div className="text-[11px] text-[#8d96a7] text-left">
-                  Dépôt Git local (Mac / Windows)
+                  Open an existing local repo
                 </div>
               </button>
 
@@ -672,10 +672,10 @@ export const App: React.FC = () => {
               >
                 <GitHubIcon className="w-5 h-5 text-[#d965ff]" />
                 <div className="text-xs font-bold text-white">
-                  Cloner GitHub
+                  Clone from GitHub
                 </div>
                 <div className="text-[11px] text-[#8d96a7] text-left">
-                  Parcourir tes repos GitHub
+                  Browse &amp; clone your GitHub repos
                 </div>
               </button>
 
@@ -685,10 +685,10 @@ export const App: React.FC = () => {
               >
                 <FolderPlus className="w-5 h-5 text-[#2ecc71]" />
                 <div className="text-xs font-bold text-white">
-                  Initialiser Git
+                  Init Repository
                 </div>
                 <div className="text-[11px] text-[#8d96a7] text-left">
-                  Créer un nouveau repo vide
+                  Create a new empty Git repo
                 </div>
               </button>
             </div>
@@ -697,7 +697,7 @@ export const App: React.FC = () => {
               <div>
                 <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-bold text-[#7d8697] mb-2">
                   <Clock className="w-3.5 h-3.5" />
-                  <span>Dépôts récents</span>
+                  <span>Recent Repositories</span>
                 </div>
                 <div className="space-y-1 max-h-44 overflow-y-auto">
                   {workspace.recentRepos.map((p) => (
@@ -736,55 +736,55 @@ export const App: React.FC = () => {
               runAction(
                 `Checkout ${b}...`,
                 () => api.checkoutRef(repo.path, b, false),
-                `Branche '${b}' active`
+                `Switched to branch '${b}'`
               )
             }
             onCheckoutRemote={(rem) =>
               runAction(
                 `Checkout ${rem}...`,
                 () => api.checkoutRef(repo.path, rem, true),
-                `Branche suivie depuis '${rem}'`
+                `Tracking branch '${rem}'`
               )
             }
             onMergeBranch={(src) =>
               runAction(
                 `Merge ${src}...`,
                 () => api.mergeBranch(repo.path, src),
-                `Merge de '${src}' effectué`
+                `Merged '${src}' into current branch`
               )
             }
             onRebaseOnto={(onto) =>
               runAction(
-                `Rebase sur ${onto}...`,
+                `Rebase onto ${onto}...`,
                 () => api.rebaseBranch(repo.path, onto),
-                `Rebase sur '${onto}' terminé`
+                `Rebased onto '${onto}'`
               )
             }
             onRenameBranch={(oldName) =>
               setPromptDialog({
-                title: `Renommer la branche '${oldName}'`,
-                placeholder: "Nouveau nom de branche",
+                title: `Rename branch '${oldName}'`,
+                placeholder: "New branch name",
                 defaultValue: oldName,
-                submitLabel: "Renommer",
+                submitLabel: "Rename",
                 onConfirm: (newName) =>
                   runAction(
-                    "Renommage...",
+                    "Renaming...",
                     () => api.renameBranch(repo.path, oldName, newName),
-                    `Branche renommée en '${newName}'`
+                    `Renamed branch to '${newName}'`
                   ),
               })
             }
             onDeleteBranch={(bName) =>
               setConfirmDialog({
-                title: `Supprimer la branche '${bName}' ?`,
-                message: `La branche locale '${bName}' sera supprimée.`,
+                title: `Delete branch '${bName}'?`,
+                message: `Local branch '${bName}' will be deleted.`,
                 danger: true,
-                confirmLabel: "Supprimer",
+                confirmLabel: "Delete",
                 onConfirm: () =>
                   runAction(
-                    "Suppression...",
+                    "Deleting...",
                     () => api.deleteBranch(repo.path, bName, true),
-                    `Branche '${bName}' supprimée`
+                    `Deleted branch '${bName}'`
                   ),
               })
             }
@@ -795,30 +795,30 @@ export const App: React.FC = () => {
             }}
             onDeleteTag={(tagName) =>
               runAction(
-                "Suppression tag...",
+                "Deleting tag...",
                 () => api.deleteTag(repo.path, tagName),
-                `Tag '${tagName}' supprimé`
+                `Deleted tag '${tagName}'`
               )
             }
             onPopStash={(idx) =>
               runAction(
                 "Stash Pop...",
                 () => api.stashPop(repo.path, idx),
-                `stash@{${idx}} restauré`
+                `Popped stash@{${idx}}`
               )
             }
             onApplyStash={(idx) =>
               runAction(
                 "Stash Apply...",
                 () => api.stashApply(repo.path, idx),
-                `stash@{${idx}} appliqué`
+                `Applied stash@{${idx}}`
               )
             }
             onDropStash={(idx) =>
               runAction(
-                "Suppression stash...",
+                "Dropping stash...",
                 () => api.stashDrop(repo.path, idx),
-                `stash@{${idx}} supprimé`
+                `Dropped stash@{${idx}}`
               )
             }
             onOpenCreatePr={() => setGithubModalTab("pr")}
@@ -869,28 +869,28 @@ export const App: React.FC = () => {
                 runAction(
                   "Checkout commit...",
                   () => api.checkoutRef(repo.path, sha, false),
-                  `HEAD détachée sur ${sha.slice(0, 7)}`
+                  `Detached HEAD at ${sha.slice(0, 7)}`
                 )
               }
               onCherryPick={(sha) =>
                 runAction(
                   "Cherry-pick...",
                   () => api.cherryPickCommit(repo.path, sha),
-                  `Commit ${sha.slice(0, 7)} appliqué (cherry-pick)`
+                  `Cherry-picked commit ${sha.slice(0, 7)}`
                 )
               }
               onRevertCommit={(sha) =>
                 runAction(
                   "Revert...",
                   () => api.revertCommit(repo.path, sha),
-                  `Commit ${sha.slice(0, 7)} annulé par revert`
+                  `Reverted commit ${sha.slice(0, 7)}`
                 )
               }
               onResetToCommit={(sha, mode) => {
                 if (mode === "hard") {
                   setConfirmDialog({
-                    title: "Confirmer Reset Hard ?",
-                    message: `Toutes les modifications locales non commitées seront définitivement écrasées et la branche pointera vers ${sha.slice(
+                    title: "Confirm Hard Reset?",
+                    message: `All uncommitted local changes will be permanently discarded and the branch will move to ${sha.slice(
                       0,
                       7
                     )}.`,
@@ -900,27 +900,27 @@ export const App: React.FC = () => {
                       runAction(
                         "Reset Hard...",
                         () => api.resetToCommit(repo.path, sha, "hard"),
-                        `Reset --hard vers ${sha.slice(0, 7)}`
+                        `Hard reset to ${sha.slice(0, 7)}`
                       ),
                   });
                 } else {
                   runAction(
                     `Reset ${mode}...`,
                     () => api.resetToCommit(repo.path, sha, mode),
-                    `Reset --${mode} vers ${sha.slice(0, 7)}`
+                    `Reset --${mode} to ${sha.slice(0, 7)}`
                   );
                 }
               }}
               onCreateTagAt={(sha) =>
                 setPromptDialog({
-                  title: `Créer un tag sur ${sha.slice(0, 7)}`,
-                  placeholder: "Ex: v0.1.0",
-                  submitLabel: "Créer le tag",
+                  title: `Create tag at ${sha.slice(0, 7)}`,
+                  placeholder: "e.g. v0.1.0",
+                  submitLabel: "Create Tag",
                   onConfirm: (tagName) =>
                     runAction(
                       "Tag...",
                       () => api.createTag(repo.path, tagName, sha),
-                      `Tag '${tagName}' créé`
+                      `Created tag '${tagName}'`
                     ),
                 })
               }
@@ -952,19 +952,19 @@ export const App: React.FC = () => {
               setConfirmDialog({
                 title:
                   file.status === "?"
-                    ? `Supprimer définitivement '${pathBasename(file.path)}' ?`
-                    : `Annuler les modifications de '${pathBasename(file.path)}' ?`,
+                    ? `Permanently delete '${pathBasename(file.path)}'?`
+                    : `Discard changes in '${pathBasename(file.path)}'?`,
                 message:
                   file.status === "?"
-                    ? "Ce fichier non suivi sera supprimé du disque."
-                    : "Les changements non stagés sur ce fichier seront perdus.",
+                    ? "This untracked file will be permanently removed from disk."
+                    : "Unstaged changes to this file will be lost.",
                 danger: true,
-                confirmLabel: file.status === "?" ? "Delete file" : "Discard",
+                confirmLabel: file.status === "?" ? "Delete File" : "Discard",
                 onConfirm: () => {
                   if (selectedFile?.path === file.path && !selectedFile.staged) {
                     setSelectedFile(null);
                   }
-                  runAction("Discard...", () =>
+                  runAction("Discarding...", () =>
                     api.discardFiles(repo.path, [file.path])
                   );
                 },
@@ -972,34 +972,34 @@ export const App: React.FC = () => {
             }
             onDiscardAll={() =>
               setConfirmDialog({
-                title: "Discard all changes ?",
-                message: `Toutes les modifications en cours (${
+                title: "Discard all changes?",
+                message: `All current working directory changes (${
                   repo.unstagedFiles.length + repo.stagedFiles.length
-                } fichier(s), stagés et non stagés) seront supprimées.`,
+                } file(s), both staged and unstaged) will be permanently discarded.`,
                 danger: true,
                 confirmLabel: "Discard All Changes",
                 onConfirm: () => {
                   setSelectedFile(null);
                   runAction(
-                    "Discard All...",
+                    "Discarding all...",
                     () => api.discardAllChanges(repo.path),
-                    "Toutes les modifications ont été annulées"
+                    "All changes discarded"
                   );
                 },
               })
             }
             onStashFile={(p) =>
               runAction(
-                "Stash file...",
+                "Stashing file...",
                 () => api.stashFile(repo.path, p),
-                `Fichier '${pathBasename(p)}' mis en Stash`
+                `Stashed '${pathBasename(p)}'`
               )
             }
             onIgnoreFile={(p) =>
               runAction(
-                "Ignore...",
+                "Ignoring...",
                 () => api.ignoreFile(repo.path, p),
-                `'${p}' ajouté à .gitignore`
+                `Added '${p}' to .gitignore`
               )
             }
             onOpenFileDefault={(p) =>
@@ -1011,9 +1011,9 @@ export const App: React.FC = () => {
             onCommit={async (sum, desc, amend) => {
               setSelectedFile(null);
               const ok = await runAction(
-                "Commit...",
+                "Committing...",
                 () => api.commitChanges(repo.path, sum, desc, amend),
-                amend ? "Commit amendé avec succès" : "Commit créé !"
+                amend ? "Commit amended" : "Commit created!"
               );
               return ok;
             }}
@@ -1165,7 +1165,7 @@ const InlinePromptModal: React.FC<{
             onClick={onClose}
             className="px-3 py-1.5 rounded text-[#9aa3b4] hover:bg-[#262c3a] cursor-pointer"
           >
-            Annuler
+            Cancel
           </button>
           <button
             type="submit"
@@ -1198,7 +1198,7 @@ const InlineConfirmModal: React.FC<{
           onClick={onClose}
           className="px-3 py-1.5 rounded text-[#9aa3b4] hover:bg-[#262c3a] cursor-pointer"
         >
-          Annuler
+          Cancel
         </button>
         <button
           onClick={() => {
