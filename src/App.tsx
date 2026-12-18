@@ -247,14 +247,21 @@ export const App: React.FC = () => {
     };
   }, [repo?.path, selectedFile, repo?.unstagedFiles.length, repo?.stagedFiles.length]);
 
-  // Live filesystem watcher subscription from Rust `notify`
+  // Live filesystem watcher subscription from Rust `notify` + refresh when window regains focus
   useEffect(() => {
     const unlistenPromise = listen<string>("repo-fs-changed", (event) => {
       if (activeRepoPath && event.payload === activeRepoPath) {
         refreshRepo(activeRepoPath, true);
       }
     });
+    const onFocus = () => {
+      if (activeRepoPath) {
+        refreshRepo(activeRepoPath, true);
+      }
+    };
+    window.addEventListener("focus", onFocus);
     return () => {
+      window.removeEventListener("focus", onFocus);
       unlistenPromise.then((unlisten) => unlisten());
     };
   }, [activeRepoPath, refreshRepo]);

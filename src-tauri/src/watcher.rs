@@ -1,6 +1,7 @@
 use std::path::Path;
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
 use tauri::{AppHandle, Emitter};
@@ -35,21 +36,23 @@ impl RepoWatcherManager {
         }
 
         let repo_str = repo_path.to_string();
-        let last_emit = Mutex::new(Instant::now() - Duration::from_secs(2));
+        let generation = Arc::new(AtomicU64::new(0));
 
         let watcher_res = RecommendedWatcher::new(
             move |res: Result<Event, notify::Error>| {
                 if let Ok(event) = res {
-                    // Normalize Windows `\` separators to `/` so `.git` & build folder filters work on both OSes
+                    // Normalize Windows `\` separators to `/` so filters work identically on macOS & Windows
                     let relevant = event.paths.iter().any(|p| {
                         let s = p.to_string_lossy().replace('\\', "/");
                         if s.ends_with(".lock") {
                             return false;
                         }
-                        if s.contains("/.git/") {
-                            return s.ends_with("/HEAD")
+                        if s.ends_with("/.git") || s.contains("/.git/") {
+                            return s.ends_with("/.git")
+                                || s.ends_with("/HEAD")
                                 || s.ends_with("/index")
-                                || s.contains("/.git/refs/");
+                                || s.contains("/.git/refs")
+                                || s.contains("/.git/logs");
                         }
                         !s.contains("/node_modules/") && !s.contains("/target/")
                     });
@@ -58,12 +61,19 @@ impl RepoWatcherManager {
                         return;
                     }
 
-                    if let Ok(mut ts) = last_emit.lock() {
-                        if ts.elapsed() >= Duration::from_millis(450) {
-                            *ts = Instant::now();
-                            let _ = app.emit("repo-fs-changed", repo_str.clone());
+                    // Trailing-edge debounce: wait 280ms after the LAST burst event so
+                    // multi-step git commands (e.g. git add + git commit) never drop the final state.
+                    let gen = generation.fetch_add(1, Ordering::SeqCst) + 1;
+                    let gen_clone = Arc::clone(&generation);
+                    let app_clone = app.clone();
+                    let repo_clone = repo_str.clone();
+
+                    tauri::async_runtime::spawn(async move {
+                        tokio::time::sleep(Duration::from_millis(280)).await;
+                        if gen_clone.load(Ordering::SeqCst) == gen {
+                            let _ = app_clone.emit("repo-fs-changed", repo_clone);
                         }
-                    }
+                    });
                 }
             },
             Config::default(),
