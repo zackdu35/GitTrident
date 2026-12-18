@@ -528,6 +528,7 @@ mod tests {
             run_git(&repo.path_str(), &["config", "user.name", "Test User"]).await.unwrap();
             run_git(&repo.path_str(), &["config", "user.email", "test@example.com"]).await.unwrap();
             run_git(&repo.path_str(), &["config", "commit.gpgsign", "false"]).await.unwrap();
+            run_git(&repo.path_str(), &["config", "core.autocrlf", "false"]).await.unwrap();
             repo
         }
 
@@ -720,7 +721,9 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(
-            fs::read_to_string(repo.path.join("tracked.txt")).unwrap(),
+            fs::read_to_string(repo.path.join("tracked.txt"))
+                .unwrap()
+                .replace("\r\n", "\n"),
             "original\n"
         );
         assert!(!repo.path.join("temp_untracked.txt").exists());
