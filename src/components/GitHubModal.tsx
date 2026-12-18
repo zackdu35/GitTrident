@@ -135,10 +135,8 @@ export const GitHubModal: React.FC<Props> = ({
         setCodeCopied(false);
       }
 
-      // For native Device Flow, open browser directly (gh_cli already opens the browser tab)
-      if (started.mode === "device_flow") {
-        openUrl(started.verificationUri).catch(() => {});
-      }
+      // Always open the GitHub verification page directly in the default browser
+      openUrl(started.verificationUri).catch(() => {});
 
       // Poll completion every 1.5s
       pollTimerRef.current = window.setInterval(async () => {
