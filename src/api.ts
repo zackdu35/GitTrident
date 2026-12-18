@@ -3,6 +3,8 @@ import type {
   CommitDetail,
   FileDiff,
   GitHubAuthStatus,
+  GitHubBrowserAuthPoll,
+  GitHubBrowserAuthStart,
   GitHubPullRequest,
   GitHubRepoItem,
   RepoSnapshot,
@@ -37,6 +39,8 @@ export const api = {
     invoke<WorkspaceState>("delete_tab_group", { groupId }),
   selectTabGroup: (groupId: string) =>
     invoke<WorkspaceState>("select_tab_group", { groupId }),
+  setGroupGithubAccount: (groupId: string, username: string | null) =>
+    invoke<WorkspaceState>("set_group_github_account", { groupId, username }),
   openRepoInTab: (path: string, groupId?: string) =>
     invoke<WorkspaceState>("open_repo_in_tab", { path, groupId: groupId ?? null }),
   initNewRepo: (path: string, groupId?: string) =>
@@ -49,6 +53,14 @@ export const api = {
     invoke<WorkspaceState>("close_repo_tab", { tabId }),
   saveGithubPat: (pat: string | null) =>
     invoke<WorkspaceState>("save_github_pat", { pat }),
+  addGithubPatAccount: (pat: string) =>
+    invoke<WorkspaceState>("add_github_pat_account", { pat }),
+  setActiveGithubAccount: (username: string) =>
+    invoke<WorkspaceState>("set_active_github_account", { username }),
+  removeGithubAccount: (username: string) =>
+    invoke<WorkspaceState>("remove_github_account", { username }),
+  saveGithubOauthClientId: (clientId: string | null) =>
+    invoke<WorkspaceState>("save_github_oauth_client_id", { clientId }),
 
   // Git Read Engine
   getRepoSnapshot: (repoPath: string, maxCommits = 500) =>
@@ -158,6 +170,10 @@ export const api = {
 
   // GitHub Integration
   getGithubStatus: () => invoke<GitHubAuthStatus>("get_github_status"),
+  startGithubBrowserLogin: () =>
+    invoke<GitHubBrowserAuthStart>("start_github_browser_login"),
+  pollGithubBrowserLogin: (flowId: string) =>
+    invoke<GitHubBrowserAuthPoll>("poll_github_browser_login", { flowId }),
   listGithubRepos: () => invoke<GitHubRepoItem[]>("list_github_repos"),
   listGithubPrs: (slug: string) =>
     invoke<GitHubPullRequest[]>("list_github_prs", { slug }),

@@ -3,6 +3,15 @@ export interface TabGroup {
   name: string;
   color: string;
   icon?: string | null;
+  githubAccount?: string | null;
+}
+
+export interface SavedGitHubAccount {
+  username: string;
+  token: string;
+  name?: string | null;
+  avatarUrl?: string | null;
+  source: string;
 }
 
 export interface RepoTab {
@@ -19,6 +28,9 @@ export interface WorkspaceState {
   activeTabId: string | null;
   recentRepos: string[];
   githubPat: string | null;
+  githubAccounts: SavedGitHubAccount[];
+  activeGithubUsername: string | null;
+  githubOauthClientId: string | null;
 }
 
 export interface GraphRefBadge {
@@ -153,12 +165,36 @@ export interface FileDiff {
   hunks: DiffHunk[];
 }
 
+export interface GitHubAccountInfo {
+  username: string;
+  name: string | null;
+  avatarUrl: string | null;
+  source: "gh_cli" | "oauth" | "pat" | string;
+  isActive: boolean;
+}
+
 export interface GitHubAuthStatus {
   connected: boolean;
-  source: "gh_cli" | "pat" | "none";
+  source: "gh_cli" | "oauth" | "pat" | "none" | string;
   username: string | null;
   avatarUrl: string | null;
   name: string | null;
+  accounts: GitHubAccountInfo[];
+  ghCliAvailable: boolean;
+  oauthClientIdConfigured: boolean;
+}
+
+export interface GitHubBrowserAuthStart {
+  flowId: string;
+  mode: "gh_cli" | "device_flow" | string;
+  userCode: string;
+  verificationUri: string;
+}
+
+export interface GitHubBrowserAuthPoll {
+  status: "pending" | "completed" | "error" | string;
+  username: string | null;
+  message: string | null;
 }
 
 export interface GitHubRepoItem {

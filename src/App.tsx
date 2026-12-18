@@ -78,6 +78,9 @@ export const App: React.FC = () => {
     username: null,
     avatarUrl: null,
     name: null,
+    accounts: [],
+    ghCliAvailable: false,
+    oauthClientIdConfigured: false,
   });
   const [pullRequests, setPullRequests] = useState<GitHubPullRequest[]>([]);
   const [loadingPrs, setLoadingPrs] = useState(false);
@@ -546,6 +549,16 @@ export const App: React.FC = () => {
         }
         onOpenLocalRepoDialog={handleOpenFolderDialog}
         onOpenGithubModal={(t) => setGithubModalTab(t)}
+        onSwitchGithubAccount={async (username) => {
+          try {
+            const ws = await api.setActiveGithubAccount(username);
+            setWorkspace(ws);
+            await refreshGithubAuth();
+            showToast(`Switched active GitHub account to @${username}`);
+          } catch (e: unknown) {
+            showToast(String(e), true);
+          }
+        }}
       />
 
       {/* 2. Top Action Toolbar */}

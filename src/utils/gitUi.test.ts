@@ -129,6 +129,9 @@ describe("resolveAuthorAvatarCandidates", () => {
       username: "zchbouvy",
       name: "Zaccharie Bouvy",
       avatarUrl: "https://avatars.githubusercontent.com/u/12345?v=4",
+      accounts: [],
+      ghCliAvailable: true,
+      oauthClientIdConfigured: false,
     };
 
     const noreplyUrls = resolveAuthorAvatarCandidates(

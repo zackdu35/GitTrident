@@ -9,6 +9,10 @@ import {
   ChevronDown,
   Minus,
   Square,
+  Check,
+  UserPlus,
+  Download,
+  Settings,
 } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { GitHubIcon } from "./GitHubIcon";
@@ -38,6 +42,7 @@ interface Props {
   onMoveTabToGroup: (tabId: string, targetGroupId: string) => void;
   onOpenLocalRepoDialog: () => void;
   onOpenGithubModal: (tab: "account" | "clone" | "pr") => void;
+  onSwitchGithubAccount: (username: string) => void;
 }
 
 export const TabGroupsBar: React.FC<Props> = ({
@@ -52,8 +57,10 @@ export const TabGroupsBar: React.FC<Props> = ({
   onMoveTabToGroup,
   onOpenLocalRepoDialog,
   onOpenGithubModal,
+  onSwitchGithubAccount,
 }) => {
   const [showNewGroup, setShowNewGroup] = useState(false);
+  const [showGithubMenu, setShowGithubMenu] = useState(false);
   const [groupName, setGroupName] = useState("");
   const [groupColor, setGroupColor] = useState(GROUP_COLORS[0]);
   const [editingGroup, setEditingGroup] = useState<TabGroup | null>(null);
@@ -100,6 +107,7 @@ export const TabGroupsBar: React.FC<Props> = ({
       onClick={() => {
         setTabContextMenu(null);
         setGroupContextMenu(null);
+        setShowGithubMenu(false);
       }}
     >
       {/* Left: Workspace Group Selector Pills + Repo Tabs */}
@@ -219,17 +227,20 @@ export const TabGroupsBar: React.FC<Props> = ({
         <div data-tauri-drag-region className="flex-1 h-full min-w-[24px]" />
       </div>
 
-      {/* Right: Profile / GitHub Switcher + Windows Native-style Controls */}
-      <div className="flex items-center gap-1 self-center shrink-0">
+      {/* Right: Profile / GitHub Multi-Account Switcher + Windows Native-style Controls */}
+      <div className="flex items-center gap-1 self-center shrink-0 relative">
         <button
-          onClick={() =>
-            onOpenGithubModal(githubStatus.connected ? "clone" : "account")
-          }
+          onClick={(e) => {
+            e.stopPropagation();
+            setTabContextMenu(null);
+            setGroupContextMenu(null);
+            setShowGithubMenu((v) => !v);
+          }}
           className="flex items-center gap-1.5 px-2 py-1 rounded hover:bg-[#2a2c35] text-[11px] text-[#c7cad5] transition-colors cursor-pointer"
           title={
             githubStatus.connected
-              ? `GitHub connected: @${githubStatus.username} — Click to clone or manage`
-              : "Connect GitHub"
+              ? `GitHub connected: @${githubStatus.username} — Click to switch account or clone`
+              : "Sign in with GitHub"
           }
         >
           <GitHubIcon className="w-3.5 h-3.5 text-[#c7cad5]" />
@@ -241,10 +252,93 @@ export const TabGroupsBar: React.FC<Props> = ({
               </span>
             </>
           ) : (
-            <span className="text-[#969aa8]">GitHub</span>
+            <span className="text-[#969aa8]">Sign in GitHub</span>
           )}
           <ChevronDown className="w-3 h-3 text-[#7e8291]" />
         </button>
+
+        {showGithubMenu && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute top-9 right-0 w-64 bg-[#22242d] border border-[#3d404f] rounded-md shadow-2xl py-1.5 z-50 text-xs"
+          >
+            <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#858999] flex items-center justify-between">
+              <span>GitHub Accounts</span>
+              <span>{githubStatus.accounts.length}</span>
+            </div>
+
+            {githubStatus.accounts.length === 0 ? (
+              <div className="px-3 py-2 text-[11px] text-[#8d91a0] italic">
+                No GitHub account connected
+              </div>
+            ) : (
+              githubStatus.accounts.map((acc) => (
+                <button
+                  key={acc.username}
+                  onClick={() => {
+                    onSwitchGithubAccount(acc.username);
+                    setShowGithubMenu(false);
+                  }}
+                  className="w-full px-3 py-1.5 text-left hover:bg-[#2f3240] flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-4 h-4 rounded-full bg-[#313646] text-[9px] font-bold text-white flex items-center justify-center shrink-0">
+                      {acc.username.slice(0, 2).toUpperCase()}
+                    </span>
+                    <span className="truncate font-medium text-[#e6e8f0]">
+                      @{acc.username}
+                    </span>
+                    <span className="text-[9.5px] px-1 rounded bg-[#181920] text-[#8b8f9e] shrink-0">
+                      {acc.source === "gh_cli"
+                        ? "gh"
+                        : acc.source === "oauth"
+                        ? "OAuth"
+                        : "PAT"}
+                    </span>
+                  </div>
+                  {acc.isActive && (
+                    <Check className="w-3.5 h-3.5 text-[#49b36b] shrink-0" />
+                  )}
+                </button>
+              ))
+            )}
+
+            <div className="my-1 border-t border-[#343746]" />
+
+            <button
+              onClick={() => {
+                setShowGithubMenu(false);
+                onOpenGithubModal("account");
+              }}
+              className="w-full px-3 py-1.5 text-left hover:bg-[#2f3240] flex items-center gap-2 text-[#69b7ff] font-medium cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Sign in with GitHub (Browser)...</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setShowGithubMenu(false);
+                onOpenGithubModal("clone");
+              }}
+              className="w-full px-3 py-1.5 text-left hover:bg-[#2f3240] flex items-center gap-2 text-[#d8dae2] cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-[#9ca0ae]" />
+              <span>Clone from GitHub...</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setShowGithubMenu(false);
+                onOpenGithubModal("account");
+              }}
+              className="w-full px-3 py-1.5 text-left hover:bg-[#2f3240] flex items-center gap-2 text-[#9ca0ae] cursor-pointer"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span>Manage Integrations...</span>
+            </button>
+          </div>
+        )}
 
         {isWindowsPlatform && (
           <div className="flex items-center ml-1 pl-1 border-l border-[#32343f]">
