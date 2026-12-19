@@ -222,6 +222,44 @@ pub struct FileDiff {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ConflictSegment {
+    pub kind: String, // "context" | "conflict"
+    pub index: Option<usize>,
+    pub ours_label: Option<String>,
+    pub theirs_label: Option<String>,
+    pub lines: Vec<String>,
+    pub ours_lines: Vec<String>,
+    pub base_lines: Vec<String>,
+    pub theirs_lines: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictFileContent {
+    pub path: String,
+    pub conflict_count: usize,
+    pub is_binary: bool,
+    pub raw_content: String,
+    pub segments: Vec<ConflictSegment>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppUpdateInfo {
+    pub current_version: String,
+    pub latest_version: String,
+    pub has_update: bool,
+    pub release_name: String,
+    pub release_notes: String,
+    pub release_url: String,
+    pub download_url: Option<String>,
+    pub asset_name: Option<String>,
+    pub asset_size: Option<u64>,
+    pub platform_label: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GitHubAccountInfo {
     pub username: String,
     pub name: Option<String>,

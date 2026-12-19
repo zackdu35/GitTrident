@@ -308,14 +308,16 @@ pub fn load_repo_snapshot(
                 continue;
             }
 
-            // Staged check
-            if st.intersects(
-                Status::INDEX_NEW
-                    | Status::INDEX_MODIFIED
-                    | Status::INDEX_DELETED
-                    | Status::INDEX_RENAMED
-                    | Status::INDEX_TYPECHANGE,
-            ) {
+            // Staged check (skip conflicted files until resolved)
+            if !st.contains(Status::CONFLICTED)
+                && st.intersects(
+                    Status::INDEX_NEW
+                        | Status::INDEX_MODIFIED
+                        | Status::INDEX_DELETED
+                        | Status::INDEX_RENAMED
+                        | Status::INDEX_TYPECHANGE,
+                )
+            {
                 let code = if st.contains(Status::INDEX_NEW) {
                     "A"
                 } else if st.contains(Status::INDEX_DELETED) {

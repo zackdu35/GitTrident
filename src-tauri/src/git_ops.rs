@@ -328,6 +328,36 @@ pub async fn delete_remote_tag(
     .await
 }
 
+pub fn split_remote_ref(remote_ref: &str) -> Result<(String, String), String> {
+    let clean = remote_ref.trim();
+    let (remote, branch) = clean
+        .split_once('/')
+        .ok_or_else(|| format!("Invalid remote branch reference: '{remote_ref}'"))?;
+    if remote.trim().is_empty() || branch.trim().is_empty() {
+        return Err(format!("Invalid remote branch reference: '{remote_ref}'"));
+    }
+    Ok((remote.trim().to_string(), branch.trim().to_string()))
+}
+
+pub async fn delete_remote_branch_op(
+    repo_path: &str,
+    remote: &str,
+    branch_name: &str,
+    github_token: Option<&str>,
+) -> Result<String, String> {
+    let clean_remote = remote.trim();
+    let clean_branch = branch_name.trim();
+    if clean_remote.is_empty() || clean_branch.is_empty() {
+        return Err("Remote and branch name are required.".to_string());
+    }
+    run_git_with_github_token(
+        repo_path,
+        &["push", clean_remote, "--delete", clean_branch],
+        github_token,
+    )
+    .await
+}
+
 pub async fn execute_undo(repo_path: &str, manager: &UndoManager) -> Result<String, String> {
     let record = manager
         .pop_undo(repo_path)
@@ -925,5 +955,50 @@ mod tests {
             .await
             .unwrap_err();
         assert!(no_remote_err.contains("No remote configured"));
+    }
+
+    #[tokio::test]
+    async fn test_delete_remote_branch_with_slash_name() {
+        let repo = TempOpsRepo::new().await;
+        let p = repo.path_str();
+
+        let bare_dir =
+            std::env::temp_dir().join(format!("git_trident_bare_branch_{}", Uuid::new_v4()));
+        fs::create_dir_all(&bare_dir).unwrap();
+        let bare_str = bare_dir.to_string_lossy().to_string();
+        run_git(&bare_str, &["init", "--bare"]).await.unwrap();
+
+        repo.write("app.rs", "fn main() {}\n");
+        run_git(&p, &["add", "app.rs"]).await.unwrap();
+        run_git(&p, &["commit", "-m", "Init"]).await.unwrap();
+        run_git(&p, &["remote", "add", "origin", &bare_str])
+            .await
+            .unwrap();
+        run_git(&p, &["push", "-u", "origin", "main"])
+            .await
+            .unwrap();
+
+        run_git(&p, &["checkout", "-b", "feature/login-v2"])
+            .await
+            .unwrap();
+        run_git(&p, &["push", "-u", "origin", "feature/login-v2"])
+            .await
+            .unwrap();
+
+        let (rem, br) = split_remote_ref("origin/feature/login-v2").unwrap();
+        assert_eq!(rem, "origin");
+        assert_eq!(br, "feature/login-v2");
+
+        delete_remote_branch_op(&p, &rem, &br, None)
+            .await
+            .expect("delete remote branch should succeed");
+
+        let bare_heads = run_git(&bare_str, &["for-each-ref", "--format=%(refname:short)", "refs/heads"])
+            .await
+            .unwrap();
+        assert!(!bare_heads.contains("feature/login-v2"));
+        assert!(bare_heads.contains("main"));
+
+        let _ = fs::remove_dir_all(&bare_dir);
     }
 }

@@ -1,8 +1,10 @@
+pub mod conflicts;
 pub mod git_engine;
 pub mod git_ops;
 pub mod github;
 pub mod graph_layout;
 pub mod models;
+pub mod updater;
 pub mod watcher;
 pub mod workspaces;
 
@@ -11,16 +13,20 @@ use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, State};
 use uuid::Uuid;
 
+use crate::conflicts::{
+    abort_in_progress_operation, continue_in_progress_operation, load_conflict_file,
+    resolve_conflict_block_in_file, resolve_conflict_whole_file, save_conflict_file,
+};
 use crate::git_engine::{
     load_commit_detail, load_file_diff, load_repo_snapshot, parse_github_slug,
 };
 use crate::git_ops::{
     append_to_gitignore, configure_cli_command, current_head_ref_or_sha, current_head_sha,
-    delete_remote_tag as delete_remote_tag_op, discard_all_working_changes, discard_working_files,
-    execute_redo, execute_undo, open_file_in_os_default, open_in_terminal,
-    push_all_tags_to_remote, push_tag_to_remote, resolve_default_remote,
-    reveal_file_in_file_manager, run_git, run_git_with_github_token, run_git_with_stdin,
-    UndoActionKind, UndoManager, UndoRecord,
+    delete_remote_branch_op, delete_remote_tag as delete_remote_tag_op,
+    discard_all_working_changes, discard_working_files, execute_redo, execute_undo,
+    open_file_in_os_default, open_in_terminal, push_all_tags_to_remote, push_tag_to_remote,
+    resolve_default_remote, reveal_file_in_file_manager, run_git, run_git_with_github_token,
+    run_git_with_stdin, split_remote_ref, UndoActionKind, UndoManager, UndoRecord,
 };
 use crate::github::{
     check_github_auth, clone_repository, create_github_pull_request, fetch_github_profile,
@@ -28,10 +34,11 @@ use crate::github::{
     start_browser_login, BrowserAuthManager,
 };
 use crate::models::{
-    CommitDetail, FileDiff, GitHubAuthStatus, GitHubBrowserAuthPoll, GitHubBrowserAuthStart,
-    GitHubPullRequest, GitHubRepoItem, RepoSnapshot, RepoTab, SavedGitHubAccount, TabGroup,
-    WorkspaceState,
+    AppUpdateInfo, CommitDetail, ConflictFileContent, FileDiff, GitHubAuthStatus,
+    GitHubBrowserAuthPoll, GitHubBrowserAuthStart, GitHubPullRequest, GitHubRepoItem,
+    RepoSnapshot, RepoTab, SavedGitHubAccount, TabGroup, WorkspaceState,
 };
+use crate::updater::{check_for_app_update, download_and_install_update};
 use crate::watcher::RepoWatcherManager;
 use crate::workspaces::{
     default_clone_directory, discover_git_root, load_workspace_state, repo_display_name,
@@ -671,6 +678,17 @@ async fn delete_branch(repo_path: String, branch_name: String, force: bool) -> R
 }
 
 #[tauri::command]
+async fn delete_remote_branch(
+    repo_path: String,
+    remote_ref: String,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let (remote, branch) = split_remote_ref(&remote_ref)?;
+    let tok = resolve_repo_github_token_for_remote(&repo_path, &remote, &state).await;
+    delete_remote_branch_op(&repo_path, &remote, &branch, tok.as_deref()).await
+}
+
+#[tauri::command]
 async fn rename_branch(
     repo_path: String,
     old_name: String,
@@ -986,6 +1004,81 @@ async fn launch_terminal(repo_path: String) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
+// Merge / Rebase Conflict Resolution & Operation Control
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+async fn get_conflict_file(
+    repo_path: String,
+    file_path: String,
+) -> Result<ConflictFileContent, String> {
+    tokio::task::spawn_blocking(move || load_conflict_file(&repo_path, &file_path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn resolve_conflict_block(
+    repo_path: String,
+    file_path: String,
+    conflict_index: usize,
+    choice: String,
+) -> Result<ConflictFileContent, String> {
+    tokio::task::spawn_blocking(move || {
+        resolve_conflict_block_in_file(&repo_path, &file_path, conflict_index, &choice)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn save_conflict_file_content(
+    repo_path: String,
+    file_path: String,
+    content: String,
+    mark_resolved: bool,
+) -> Result<ConflictFileContent, String> {
+    save_conflict_file(&repo_path, &file_path, &content, mark_resolved).await
+}
+
+#[tauri::command]
+async fn resolve_conflict_file(
+    repo_path: String,
+    file_path: String,
+    strategy: String,
+) -> Result<(), String> {
+    resolve_conflict_whole_file(&repo_path, &file_path, &strategy).await
+}
+
+#[tauri::command]
+async fn continue_git_operation(repo_path: String) -> Result<String, String> {
+    continue_in_progress_operation(&repo_path).await
+}
+
+#[tauri::command]
+async fn abort_git_operation(repo_path: String) -> Result<String, String> {
+    abort_in_progress_operation(&repo_path).await
+}
+
+// ---------------------------------------------------------------------------
+// In-App Auto-Updater Commands (GitHub Releases)
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+async fn check_app_update() -> Result<AppUpdateInfo, String> {
+    check_for_app_update().await
+}
+
+#[tauri::command]
+async fn install_app_update(
+    download_url: String,
+    asset_name: String,
+    app: AppHandle,
+) -> Result<String, String> {
+    download_and_install_update(&download_url, &asset_name, app).await
+}
+
+// ---------------------------------------------------------------------------
 // GitHub Integration Commands
 // ---------------------------------------------------------------------------
 
@@ -1117,6 +1210,7 @@ pub fn run() {
             checkout_ref,
             create_branch,
             delete_branch,
+            delete_remote_branch,
             rename_branch,
             merge_branch,
             rebase_branch,
@@ -1138,6 +1232,14 @@ pub fn run() {
             undo_action,
             redo_action,
             launch_terminal,
+            get_conflict_file,
+            resolve_conflict_block,
+            save_conflict_file_content,
+            resolve_conflict_file,
+            continue_git_operation,
+            abort_git_operation,
+            check_app_update,
+            install_app_update,
             get_github_status,
             start_github_browser_login,
             poll_github_browser_login,
