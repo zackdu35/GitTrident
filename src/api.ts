@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AppUpdateInfo,
   CommitDetail,
+  ConflictFileContent,
   FileDiff,
   GitHubAuthStatus,
   GitHubBrowserAuthPoll,
@@ -129,6 +131,8 @@ export const api = {
     }),
   deleteBranch: (repoPath: string, branchName: string, force = false) =>
     invoke<string>("delete_branch", { repoPath, branchName, force }),
+  deleteRemoteBranch: (repoPath: string, remoteRef: string) =>
+    invoke<string>("delete_remote_branch", { repoPath, remoteRef }),
   renameBranch: (repoPath: string, oldName: string, newName: string) =>
     invoke<string>("rename_branch", { repoPath, oldName, newName }),
   mergeBranch: (repoPath: string, sourceBranch: string) =>
@@ -184,6 +188,53 @@ export const api = {
   redoAction: (repoPath: string) => invoke<string>("redo_action", { repoPath }),
   launchTerminal: (repoPath: string) =>
     invoke<void>("launch_terminal", { repoPath }),
+
+  // Conflict Resolution & Operation Control
+  getConflictFile: (repoPath: string, filePath: string) =>
+    invoke<ConflictFileContent>("get_conflict_file", { repoPath, filePath }),
+  resolveConflictBlock: (
+    repoPath: string,
+    filePath: string,
+    conflictIndex: number,
+    choice: "ours" | "theirs" | "both_ours_first" | "both_theirs_first"
+  ) =>
+    invoke<ConflictFileContent>("resolve_conflict_block", {
+      repoPath,
+      filePath,
+      conflictIndex,
+      choice,
+    }),
+  saveConflictFileContent: (
+    repoPath: string,
+    filePath: string,
+    content: string,
+    markResolved: boolean
+  ) =>
+    invoke<ConflictFileContent>("save_conflict_file_content", {
+      repoPath,
+      filePath,
+      content,
+      markResolved,
+    }),
+  resolveConflictFile: (
+    repoPath: string,
+    filePath: string,
+    strategy: "ours" | "theirs" | "mark_resolved"
+  ) =>
+    invoke<void>("resolve_conflict_file", {
+      repoPath,
+      filePath,
+      strategy,
+    }),
+  continueGitOperation: (repoPath: string) =>
+    invoke<string>("continue_git_operation", { repoPath }),
+  abortGitOperation: (repoPath: string) =>
+    invoke<string>("abort_git_operation", { repoPath }),
+
+  // In-App Auto-Updater
+  checkAppUpdate: () => invoke<AppUpdateInfo>("check_app_update"),
+  installAppUpdate: (downloadUrl: string, assetName: string) =>
+    invoke<string>("install_app_update", { downloadUrl, assetName }),
 
   // GitHub Integration
   getGithubStatus: () => invoke<GitHubAuthStatus>("get_github_status"),

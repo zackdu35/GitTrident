@@ -36,6 +36,7 @@ interface Props {
   onRebaseOnto: (targetBranch: string) => void;
   onRenameBranch: (oldName: string) => void;
   onDeleteBranch: (branchName: string) => void;
+  onDeleteRemoteBranch: (remoteRef: string) => void;
   onCreateBranchFrom: (baseRef?: string) => void;
   onSelectCommitSha: (sha: string) => void;
   onPushTag: (tagName: string, remote: string) => void;
@@ -86,6 +87,7 @@ export const LeftSidebar: React.FC<Props> = ({
   onRebaseOnto,
   onRenameBranch,
   onDeleteBranch,
+  onDeleteRemoteBranch,
   onCreateBranchFrom,
   onSelectCommitSha,
   onPushTag,
@@ -690,6 +692,15 @@ export const LeftSidebar: React.FC<Props> = ({
                 label="Create branch from remote..."
                 onClick={() => {
                   onCreateBranchFrom(contextMenu.name);
+                  setContextMenu(null);
+                }}
+              />
+              <div className="my-1 border-t border-[#343744]" />
+              <MenuBtn
+                danger
+                label={`Delete remote '${contextMenu.name}'`}
+                onClick={() => {
+                  onDeleteRemoteBranch(contextMenu.name);
                   setContextMenu(null);
                 }}
               />

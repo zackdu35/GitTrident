@@ -222,8 +222,41 @@ export interface GitHubPullRequest {
   createdAt: string;
 }
 
+export interface ConflictSegment {
+  kind: "context" | "conflict";
+  index: number | null;
+  oursLabel: string | null;
+  theirsLabel: string | null;
+  lines: string[];
+  oursLines: string[];
+  baseLines: string[];
+  theirsLines: string[];
+}
+
+export interface ConflictFileContent {
+  path: string;
+  conflictCount: number;
+  isBinary: boolean;
+  rawContent: string;
+  segments: ConflictSegment[];
+}
+
+export interface AppUpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  releaseName: string;
+  releaseNotes: string;
+  releaseUrl: string;
+  downloadUrl: string | null;
+  assetName: string | null;
+  assetSize: number | null;
+  platformLabel: string;
+}
+
 export type SelectedFileTarget = {
   path: string;
   staged: boolean;
   commitSha?: string;
+  isConflict?: boolean;
 };

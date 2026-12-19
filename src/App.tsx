@@ -1,19 +1,27 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   FolderOpen,
   FolderPlus,
   Layers,
   Clock,
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   GitPullRequest,
+  Download,
+  ExternalLink,
+  RefreshCw,
+  X,
 } from "lucide-react";
 import { GitHubIcon } from "./components/GitHubIcon";
 import { api, modKey, pathBasename } from "./api";
 import type {
+  AppUpdateInfo,
   CommitDetail,
+  ConflictFileContent,
   FileDiff,
   GitHubAuthStatus,
   GitHubPullRequest,
@@ -27,6 +35,7 @@ import { LeftSidebar } from "./components/LeftSidebar";
 import { CommitGraph } from "./components/CommitGraph";
 import { RightPanel } from "./components/RightPanel";
 import { DiffViewer } from "./components/DiffViewer";
+import { ConflictResolver } from "./components/ConflictResolver";
 import { GitHubModal } from "./components/GitHubModal";
 import { CommandPalette, type PaletteCommand } from "./components/CommandPalette";
 
@@ -57,6 +66,13 @@ export const App: React.FC = () => {
   const [selectedFile, setSelectedFile] = useState<SelectedFileTarget | null>(null);
   const [fileDiff, setFileDiff] = useState<FileDiff | null>(null);
   const [loadingDiff, setLoadingDiff] = useState(false);
+  const [conflictFile, setConflictFile] = useState<ConflictFileContent | null>(null);
+  const [loadingConflict, setLoadingConflict] = useState(false);
+
+  // In-App Auto-Updater state
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
 
   // Search & Modals
   const [leftCollapsed, setLeftCollapsed] = useState(false);
@@ -221,13 +237,35 @@ export const App: React.FC = () => {
     };
   }, [repo?.path, selectedNodeId]);
 
-  // Load file diff when selectedFile changes
+  // Load file diff OR conflict markers when selectedFile changes
   useEffect(() => {
     if (!repo || !selectedFile) {
       setFileDiff(null);
+      setConflictFile(null);
       return;
     }
     let cancelled = false;
+
+    if (selectedFile.isConflict) {
+      setFileDiff(null);
+      setLoadingConflict(true);
+      api
+        .getConflictFile(repo.path, selectedFile.path)
+        .then((cf) => {
+          if (!cancelled) setConflictFile(cf);
+        })
+        .catch((e) => {
+          if (!cancelled) showToast(String(e), true);
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingConflict(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setConflictFile(null);
     setLoadingDiff(true);
     api
       .getFileDiff(
@@ -250,6 +288,55 @@ export const App: React.FC = () => {
     };
   }, [repo?.path, selectedFile, repo?.unstagedFiles.length, repo?.stagedFiles.length]);
 
+  // Background check for GitHub Releases app updates on startup
+  const handleCheckForUpdates = useCallback(
+    async (manual = false) => {
+      try {
+        const info = await api.checkAppUpdate();
+        setUpdateInfo(info);
+        if (info.hasUpdate) {
+          setUpdateDismissed(false);
+          if (manual) {
+            showToast(`Update v${info.latestVersion} is available!`);
+          }
+        } else if (manual) {
+          showToast(`You're up to date (v${info.currentVersion})`);
+        }
+      } catch (e: unknown) {
+        if (manual) {
+          showToast(`Update check failed: ${String(e)}`, true);
+        }
+      }
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      handleCheckForUpdates(false);
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [handleCheckForUpdates]);
+
+  const handleInstallUpdate = useCallback(async () => {
+    if (!updateInfo) return;
+    if (!updateInfo.downloadUrl || !updateInfo.assetName) {
+      openUrl(updateInfo.releaseUrl);
+      return;
+    }
+    setInstallingUpdate(true);
+    try {
+      const msg = await api.installAppUpdate(
+        updateInfo.downloadUrl,
+        updateInfo.assetName
+      );
+      showToast(msg);
+    } catch (e: unknown) {
+      showToast(String(e), true);
+      setInstallingUpdate(false);
+    }
+  }, [updateInfo, showToast]);
+
   // Live filesystem watcher subscription from Rust `notify` + refresh when window regains focus
   useEffect(() => {
     const unlistenPromise = listen<string>("repo-fs-changed", (event) => {
@@ -269,7 +356,7 @@ export const App: React.FC = () => {
     };
   }, [activeRepoPath, refreshRepo]);
 
-  // Helper to run mutating Git actions with busy indicator + refresh
+  // Helper to run mutating Git actions with busy indicator + refresh (also refreshes on conflict errors)
   const runAction = useCallback(
     async (label: string, fn: () => Promise<unknown>, successToast?: string) => {
       setBusyLabel(label);
@@ -279,6 +366,7 @@ export const App: React.FC = () => {
         if (successToast) showToast(successToast);
         return true;
       } catch (e: unknown) {
+        await refreshRepo(undefined, true);
         showToast(String(e), true);
         return false;
       } finally {
@@ -286,6 +374,34 @@ export const App: React.FC = () => {
       }
     },
     [refreshRepo, showToast]
+  );
+
+  const handlePushWithGuard = useCallback(
+    (forceWithLease = false) => {
+      if (!repo) return;
+      if (forceWithLease) {
+        setConfirmDialog({
+          title: `Force Push '${repo.headBranch || "HEAD"}'?`,
+          message:
+            "This will run 'git push --force-with-lease', overwriting remote history if no one else pushed newer commits.",
+          danger: true,
+          confirmLabel: "Force Push",
+          onConfirm: () =>
+            runAction(
+              "Force Push...",
+              () => api.pushRepo(repo.path, true),
+              "Force push succeeded"
+            ),
+        });
+      } else {
+        runAction(
+          "Push...",
+          () => api.pushRepo(repo.path, false),
+          "Push succeeded"
+        );
+      }
+    },
+    [repo, runAction]
   );
 
   // Dialog helpers for opening/initializing local repositories
@@ -424,6 +540,12 @@ export const App: React.FC = () => {
         label: "Configure GitHub Account",
         action: () => setGithubModalTab("account"),
       },
+      {
+        id: "check-updates",
+        category: "App",
+        label: "Check for Git Trident Updates...",
+        action: () => handleCheckForUpdates(true),
+      },
     ];
 
     if (workspace) {
@@ -468,8 +590,13 @@ export const App: React.FC = () => {
           id: "push",
           category: "Git",
           label: "Push to origin",
-          action: () =>
-            runAction("Push...", () => api.pushRepo(repo.path, false), "Push succeeded"),
+          action: () => handlePushWithGuard(false),
+        },
+        {
+          id: "force-push",
+          category: "Git",
+          label: "Force Push (--force-with-lease)",
+          action: () => handlePushWithGuard(true),
         },
         ...(repo.remotes.length > 0 && repo.tags.length > 0
           ? [
@@ -531,7 +658,15 @@ export const App: React.FC = () => {
     }
 
     return cmds;
-  }, [workspace, repo, handleOpenFolderDialog, runAction, promptCreateBranch]);
+  }, [
+    workspace,
+    repo,
+    handleOpenFolderDialog,
+    runAction,
+    promptCreateBranch,
+    handleCheckForUpdates,
+    handlePushWithGuard,
+  ]);
 
   if (!workspace) {
     return (
@@ -608,14 +743,18 @@ export const App: React.FC = () => {
           repo &&
           runAction("Fetch All...", () => api.fetchAll(repo.path), "Fetch completed")
         }
-        onPush={(force) =>
-          repo &&
+        onPush={(force) => handlePushWithGuard(!!force)}
+        onPushAllTags={() => {
+          if (!repo || repo.remotes.length === 0) return;
+          const targetRemote = repo.remotes.includes("origin")
+            ? "origin"
+            : repo.remotes[0];
           runAction(
-            "Push...",
-            () => api.pushRepo(repo.path, !!force),
-            "Push succeeded"
-          )
-        }
+            `Pushing all tags to ${targetRemote}...`,
+            () => api.pushAllTags(repo.path, targetRemote),
+            `Pushed all tags to '${targetRemote}'`
+          );
+        }}
         onPromptCreateBranch={() => promptCreateBranch()}
         onStash={() =>
           repo &&
@@ -658,6 +797,140 @@ export const App: React.FC = () => {
         }}
         onOpenFolderDialog={handleOpenFolderDialog}
       />
+
+      {/* In-App Auto-Update Banner (GitHub Releases) */}
+      {updateInfo?.hasUpdate && !updateDismissed && (
+        <div className="h-[34px] px-3.5 bg-[#17303b] border-b border-[#25677d] flex items-center justify-between gap-3 text-xs select-none shrink-0">
+          <div className="flex items-center gap-2 text-[#d6f5ff] min-w-0">
+            <Download className="w-3.5 h-3.5 text-[#3ad3f2] shrink-0" />
+            <span className="truncate">
+              <strong>Git Trident v{updateInfo.latestVersion}</strong> is available
+              <span className="text-[#8fc4d4] ml-1.5">
+                (current: v{updateInfo.currentVersion} • {updateInfo.platformLabel}
+                {updateInfo.assetSize
+                  ? ` • ${(updateInfo.assetSize / (1024 * 1024)).toFixed(1)} MB`
+                  : ""}
+                )
+              </span>
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              disabled={installingUpdate}
+              onClick={handleInstallUpdate}
+              className="px-2.5 py-0.5 rounded bg-[#285a3b] hover:bg-[#316e48] border border-[#489b67] text-white text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              {installingUpdate ? (
+                <>
+                  <RefreshCw className="w-3 h-3 animate-spin" />
+                  <span>Installing...</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-3 h-3" />
+                  <span>Install &amp; Restart</span>
+                </>
+              )}
+            </button>
+            <button
+              onClick={() => openUrl(updateInfo.releaseUrl)}
+              className="px-2 py-0.5 rounded bg-[#1d3f4d] hover:bg-[#255061] border border-[#306d82] text-[#c8effc] text-[11px] flex items-center gap-1 cursor-pointer"
+            >
+              <span>Notes</span>
+              <ExternalLink className="w-3 h-3" />
+            </button>
+            <button
+              onClick={() => setUpdateDismissed(true)}
+              className="p-0.5 rounded hover:bg-[#244a59] text-[#8fc4d4] hover:text-white cursor-pointer"
+              title="Dismiss update notice"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Active Merge / Rebase / Cherry-pick / Revert Operation Banner */}
+      {repo?.stateLabel && (() => {
+        const conflictedCount = repo.unstagedFiles.filter(
+          (f) => f.status === "U"
+        ).length;
+        const opWord =
+          repo.stateLabel === "MERGING"
+            ? "Merge"
+            : repo.stateLabel === "REBASING"
+            ? "Rebase"
+            : repo.stateLabel === "CHERRY-PICKING"
+            ? "Cherry-pick"
+            : repo.stateLabel === "REVERTING"
+            ? "Revert"
+            : "Operation";
+        return (
+          <div className="h-[36px] px-3.5 bg-[#3a2a16] border-b border-[#8a5f26] flex items-center justify-between gap-3 text-xs select-none shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertTriangle className="w-4 h-4 text-[#f5b74d] shrink-0" />
+              <span className="font-bold text-[#ffe2a8] tracking-wide">
+                {repo.stateLabel}
+              </span>
+              <span className="text-[#e6c896] truncate">
+                {conflictedCount > 0
+                  ? `${conflictedCount} conflicted file${
+                      conflictedCount > 1 ? "s" : ""
+                    } remaining — click a conflicted file on the right to resolve`
+                  : `All conflicts resolved — ready to continue ${opWord.toLowerCase()}`}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                disabled={!!busyLabel}
+                onClick={() =>
+                  setConfirmDialog({
+                    title: `Abort ${opWord}?`,
+                    message: `This will abort the in-progress ${opWord.toLowerCase()} and restore the branch to its previous state.`,
+                    danger: true,
+                    confirmLabel: `Abort ${opWord}`,
+                    onConfirm: () => {
+                      setSelectedFile(null);
+                      runAction(
+                        `Aborting ${opWord}...`,
+                        () => api.abortGitOperation(repo.path),
+                        `${opWord} aborted`
+                      );
+                    },
+                  })
+                }
+                className="px-2.5 py-1 rounded bg-[#4e2226] hover:bg-[#662c32] border border-[#a1424b] text-[#ffd9dc] text-[11px] font-semibold cursor-pointer disabled:opacity-40"
+              >
+                Abort {opWord}
+              </button>
+              <button
+                disabled={!!busyLabel || conflictedCount > 0}
+                onClick={() => {
+                  setSelectedFile(null);
+                  runAction(
+                    `Continuing ${opWord}...`,
+                    () => api.continueGitOperation(repo.path),
+                    `${opWord} completed`
+                  );
+                }}
+                title={
+                  conflictedCount > 0
+                    ? "Resolve and mark all conflicted files first"
+                    : `Continue ${opWord}`
+                }
+                className={`px-3 py-1 rounded border text-[11px] font-semibold transition-colors ${
+                  conflictedCount === 0 && !busyLabel
+                    ? "bg-[#285a3b] hover:bg-[#316e48] border-[#489b67] text-white cursor-pointer"
+                    : "bg-[#29352c] border-[#3d5444] text-[#7c9484] cursor-not-allowed"
+                }`}
+              >
+                Continue {opWord}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 3. Main 3-Pane Workspace (or Group Empty Welcome State) */}
       {!repo ? (
@@ -822,6 +1095,20 @@ export const App: React.FC = () => {
                   ),
               })
             }
+            onDeleteRemoteBranch={(remoteRef) =>
+              setConfirmDialog({
+                title: `Delete remote branch '${remoteRef}'?`,
+                message: `Branch '${remoteRef}' will be permanently deleted from the remote server. Your local branches will not be removed.`,
+                danger: true,
+                confirmLabel: "Delete Remote Branch",
+                onConfirm: () =>
+                  runAction(
+                    `Deleting '${remoteRef}'...`,
+                    () => api.deleteRemoteBranch(repo.path, remoteRef),
+                    `Deleted remote branch '${remoteRef}'`
+                  ),
+              })
+            }
             onCreateBranchFrom={(baseRef) => promptCreateBranch(baseRef)}
             onSelectCommitSha={(sha) => {
               setSelectedFile(null);
@@ -887,8 +1174,67 @@ export const App: React.FC = () => {
             onRefreshPrs={() => refreshPullRequests(repo.githubSlug)}
           />
 
-          {/* Center Pane: Diff Viewer (when a file is selected) OR Multi-Rail Commit Graph */}
-          {selectedFile ? (
+          {/* Center Pane: Conflict Resolver OR Diff Viewer OR Multi-Rail Commit Graph */}
+          {selectedFile?.isConflict ? (
+            <ConflictResolver
+              file={conflictFile}
+              filePath={selectedFile.path}
+              loading={loadingConflict}
+              busy={!!busyLabel}
+              onClose={() => setSelectedFile(null)}
+              onResolveBlock={async (conflictIndex, choice) => {
+                setBusyLabel("Resolving conflict...");
+                try {
+                  const updated = await api.resolveConflictBlock(
+                    repo.path,
+                    selectedFile.path,
+                    conflictIndex,
+                    choice
+                  );
+                  setConflictFile(updated);
+                } catch (e: unknown) {
+                  showToast(String(e), true);
+                } finally {
+                  setBusyLabel(null);
+                }
+              }}
+              onUseWholeFile={async (strategy) => {
+                const ok = await runAction(
+                  strategy === "mark_resolved"
+                    ? "Marking resolved..."
+                    : `Applying ${strategy}...`,
+                  () => api.resolveConflictFile(repo.path, selectedFile.path, strategy),
+                  strategy === "mark_resolved"
+                    ? `Marked '${pathBasename(selectedFile.path)}' as resolved`
+                    : `Resolved '${pathBasename(selectedFile.path)}' using ${strategy}`
+                );
+                if (ok) setSelectedFile(null);
+              }}
+              onSaveManualContent={async (content, markResolved) => {
+                setBusyLabel("Saving conflict file...");
+                try {
+                  const updated = await api.saveConflictFileContent(
+                    repo.path,
+                    selectedFile.path,
+                    content,
+                    markResolved
+                  );
+                  setConflictFile(updated);
+                  await refreshRepo(undefined, true);
+                  if (markResolved) {
+                    setSelectedFile(null);
+                    showToast(`Saved & marked '${pathBasename(selectedFile.path)}' resolved`);
+                  } else {
+                    showToast("Draft saved");
+                  }
+                } catch (e: unknown) {
+                  showToast(String(e), true);
+                } finally {
+                  setBusyLabel(null);
+                }
+              }}
+            />
+          ) : selectedFile ? (
             <DiffViewer
               diff={fileDiff}
               target={selectedFile}
@@ -1079,6 +1425,16 @@ export const App: React.FC = () => {
             onRevealFileInOs={(p) =>
               api.revealFileInOs(repo.path, p).catch((e) => showToast(String(e), true))
             }
+            onResolveConflictFile={async (p, strategy) => {
+              const ok = await runAction(
+                `Resolving '${pathBasename(p)}'...`,
+                () => api.resolveConflictFile(repo.path, p, strategy),
+                `Resolved '${pathBasename(p)}' using ${strategy}`
+              );
+              if (ok && selectedFile?.path === p) {
+                setSelectedFile(null);
+              }
+            }}
             onCommit={async (sum, desc, amend) => {
               setSelectedFile(null);
               const ok = await runAction(

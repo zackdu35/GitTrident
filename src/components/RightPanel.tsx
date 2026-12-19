@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Folder,
   ArrowDownAZ,
+  AlertTriangle,
 } from "lucide-react";
 import { AuthorAvatar } from "./AuthorAvatar";
 import type {
@@ -45,6 +46,10 @@ interface Props {
   onIgnoreFile: (path: string) => void;
   onOpenFileDefault: (path: string) => void;
   onRevealFileInOs: (path: string) => void;
+  onResolveConflictFile: (
+    path: string,
+    strategy: "ours" | "theirs" | "mark_resolved"
+  ) => void;
   onCommit: (
     summary: string,
     description: string,
@@ -64,6 +69,8 @@ function FileStatusIcon({ status }: { status: string }) {
       return <Minus className="w-3.5 h-3.5 text-[#e05d67] shrink-0 stroke-[2.5]" />;
     case "R":
       return <Pencil className="w-3 h-3 text-[#6495ed] shrink-0" />;
+    case "U":
+      return <AlertTriangle className="w-3.5 h-3.5 text-[#f0a846] shrink-0" />;
     default:
       return <Pencil className="w-3 h-3 text-[#e5993b] shrink-0" />;
   }
@@ -87,6 +94,7 @@ export const RightPanel: React.FC<Props> = ({
   onIgnoreFile,
   onOpenFileDefault,
   onRevealFileInOs,
+  onResolveConflictFile,
   onCommit,
   onJumpToCommit,
   onSwitchToWip,
@@ -99,6 +107,7 @@ export const RightPanel: React.FC<Props> = ({
   const [sortAsc, setSortAsc] = useState(true);
   const [unstagedOpen, setUnstagedOpen] = useState(true);
   const [stagedOpen, setStagedOpen] = useState(true);
+  const [conflictsOpen, setConflictsOpen] = useState(true);
   const [collapsedDirs, setCollapsedDirs] = useState<Record<string, boolean>>({});
   const [fileCtxMenu, setFileCtxMenu] = useState<{
     x: number;
@@ -123,8 +132,12 @@ export const RightPanel: React.FC<Props> = ({
       sortAsc ? a.path.localeCompare(b.path) : b.path.localeCompare(a.path)
     );
 
+  const sortedConflicted = useMemo(
+    () => sortFiles(repo.unstagedFiles.filter((f) => f.status === "U")),
+    [repo.unstagedFiles, sortAsc]
+  );
   const sortedUnstaged = useMemo(
-    () => sortFiles(repo.unstagedFiles),
+    () => sortFiles(repo.unstagedFiles.filter((f) => f.status !== "U")),
     [repo.unstagedFiles, sortAsc]
   );
   const sortedStaged = useMemo(
@@ -462,6 +475,95 @@ export const RightPanel: React.FC<Props> = ({
         onToggleSort={() => setSortAsc((v) => !v)}
       />
 
+      {/* Conflicted Files Pane (shown prominently during Merge / Rebase / Cherry-pick conflicts) */}
+      {sortedConflicted.length > 0 && (
+        <div className="max-h-[38%] min-h-[96px] flex flex-col border-b border-[#5e4422] bg-[#251f19]">
+          <div className="px-2.5 py-1.5 flex items-center justify-between text-xs shrink-0">
+            <button
+              onClick={() => setConflictsOpen((v) => !v)}
+              className="flex items-center gap-1.5 text-[#f7c574] font-semibold cursor-pointer"
+            >
+              {conflictsOpen ? (
+                <ChevronDown className="w-3.5 h-3.5 text-[#d49b4b]" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 text-[#d49b4b]" />
+              )}
+              <AlertTriangle className="w-3.5 h-3.5 text-[#f0a846]" />
+              <span>Conflicted Files ({sortedConflicted.length})</span>
+            </button>
+          </div>
+
+          {conflictsOpen && (
+            <div className="flex-1 overflow-y-auto pb-1">
+              {sortedConflicted.map((file) => {
+                const parts = file.path.split("/");
+                const name = parts[parts.length - 1];
+                const dir = elideDirPath(parts.slice(0, -1).join("/"));
+                const active =
+                  !selectedFile?.commitSha &&
+                  !!selectedFile?.isConflict &&
+                  selectedFile?.path === file.path;
+                return (
+                  <div
+                    key={`c:${file.path}`}
+                    onClick={() =>
+                      onSelectFile({
+                        path: file.path,
+                        staged: false,
+                        isConflict: true,
+                      })
+                    }
+                    className={`group px-2.5 py-[4px] flex items-center justify-between gap-1.5 text-[11.5px] cursor-pointer transition-colors ${
+                      active
+                        ? "bg-[#4a351e] text-white"
+                        : "text-[#f2dec0] hover:bg-[#33271c]"
+                    }`}
+                    title={`${file.path}\nClick to open visual Conflict Resolver`}
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                      <AlertTriangle className="w-3.5 h-3.5 text-[#f0a846] shrink-0" />
+                      <div className="min-w-0 truncate">
+                        {dir && (
+                          <span className="text-[#a89476]">{dir}</span>
+                        )}
+                        <span className="font-medium text-white">{name}</span>
+                      </div>
+                    </div>
+
+                    <div className="hidden group-hover:flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onResolveConflictFile(file.path, "ours");
+                        }}
+                        className="px-1.5 py-[1px] rounded-[3px] bg-[#1a3945] hover:bg-[#224b5a] border border-[#2f7b92] text-[#a5eef9] text-[10px] font-medium cursor-pointer"
+                        title="Keep Current (Ours)"
+                      >
+                        Ours
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onResolveConflictFile(file.path, "theirs");
+                        }}
+                        className="px-1.5 py-[1px] rounded-[3px] bg-[#362146] hover:bg-[#482c5e] border border-[#7c46a8] text-[#e6c4ff] text-[10px] font-medium cursor-pointer"
+                        title="Keep Incoming (Theirs)"
+                      >
+                        Theirs
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Unstaged Files Pane */}
       <div className="flex-1 min-h-0 flex flex-col border-b border-[#31333e]">
         <div className="px-2.5 py-1.5 flex items-center justify-between text-xs shrink-0">
@@ -474,10 +576,10 @@ export const RightPanel: React.FC<Props> = ({
             ) : (
               <ChevronRight className="w-3.5 h-3.5 text-[#8c90a0]" />
             )}
-            <span>Unstaged Files ({repo.unstagedFiles.length})</span>
+            <span>Unstaged Files ({sortedUnstaged.length})</span>
           </button>
 
-          {repo.unstagedFiles.length > 0 && (
+          {sortedUnstaged.length > 0 && (
             <button
               disabled={busy}
               onClick={onStageAll}

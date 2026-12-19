@@ -31,6 +31,7 @@ interface Props {
   onPull: (rebase: boolean) => void;
   onFetchAll: () => void;
   onPush: (forceWithLease?: boolean) => void;
+  onPushAllTags: () => void;
   onPromptCreateBranch: () => void;
   onStash: () => void;
   onPopStash: () => void;
@@ -52,6 +53,7 @@ export const ActionToolbar: React.FC<Props> = ({
   onPull,
   onFetchAll,
   onPush,
+  onPushAllTags,
   onPromptCreateBranch,
   onStash,
   onPopStash,
@@ -63,12 +65,14 @@ export const ActionToolbar: React.FC<Props> = ({
   onOpenFolderDialog,
 }) => {
   const [showPullMenu, setShowPullMenu] = useState(false);
+  const [showPushMenu, setShowPushMenu] = useState(false);
   const [showBranchMenu, setShowBranchMenu] = useState(false);
   const [showRepoMenu, setShowRepoMenu] = useState(false);
   const [branchFilter, setBranchFilter] = useState("");
 
   const closeMenus = () => {
     setShowPullMenu(false);
+    setShowPushMenu(false);
     setShowBranchMenu(false);
     setShowRepoMenu(false);
   };
@@ -90,6 +94,7 @@ export const ActionToolbar: React.FC<Props> = ({
               e.stopPropagation();
               setShowBranchMenu(false);
               setShowPullMenu(false);
+              setShowPushMenu(false);
               setShowRepoMenu((v) => !v);
             }}
             className="flex flex-col items-start px-2 py-0.5 rounded hover:bg-[#363945] transition-colors cursor-pointer"
@@ -160,6 +165,7 @@ export const ActionToolbar: React.FC<Props> = ({
               e.stopPropagation();
               setShowRepoMenu(false);
               setShowPullMenu(false);
+              setShowPushMenu(false);
               setShowBranchMenu((v) => !v);
             }}
             className="flex flex-col items-start px-2 py-0.5 rounded hover:bg-[#363945] transition-colors disabled:opacity-40 cursor-pointer"
@@ -280,6 +286,7 @@ export const ActionToolbar: React.FC<Props> = ({
               e.stopPropagation();
               setShowRepoMenu(false);
               setShowBranchMenu(false);
+              setShowPushMenu(false);
               setShowPullMenu((v) => !v);
             }}
             className="h-10 px-1.5 rounded hover:bg-[#383b47] text-[#a5a9b8] hover:text-white disabled:opacity-30 cursor-pointer flex items-center"
@@ -324,14 +331,71 @@ export const ActionToolbar: React.FC<Props> = ({
           )}
         </div>
 
-        <ToolbarButton
-          label="Push"
-          icon={<PushIcon />}
-          disabled={!repo || !!busyLabel}
-          onClick={() => onPush(false)}
-          badge={repo && repo.ahead > 0 ? `${repo.ahead}` : undefined}
-          tooltip="Push to origin"
-        />
+        {/* Push + solid caret dropdown (Force Push --force-with-lease & Push All Tags) */}
+        <div className="relative flex items-center">
+          <ToolbarButton
+            label="Push"
+            icon={<PushIcon />}
+            disabled={!repo || !!busyLabel}
+            onClick={() => onPush(false)}
+            badge={repo && repo.ahead > 0 ? `${repo.ahead}` : undefined}
+            tooltip="Push to origin"
+          />
+          <button
+            disabled={!repo || !!busyLabel}
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowRepoMenu(false);
+              setShowBranchMenu(false);
+              setShowPullMenu(false);
+              setShowPushMenu((v) => !v);
+            }}
+            className="h-10 px-1.5 rounded hover:bg-[#383b47] text-[#a5a9b8] hover:text-white disabled:opacity-30 cursor-pointer flex items-center"
+            title="Push options"
+          >
+            <SolidCaretDown className="w-2.5 h-2.5" />
+          </button>
+
+          {showPushMenu && repo && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute top-11 left-0 w-56 bg-[#252730] border border-[#3d404f] rounded shadow-2xl py-1 z-50 text-xs"
+            >
+              <button
+                onClick={() => {
+                  setShowPushMenu(false);
+                  onPush(false);
+                }}
+                className="w-full px-3 py-1.5 text-left hover:bg-[#323542] text-[#d8dae2] cursor-pointer"
+              >
+                Push
+              </button>
+              <button
+                onClick={() => {
+                  setShowPushMenu(false);
+                  onPush(true);
+                }}
+                className="w-full px-3 py-1.5 text-left hover:bg-[#3f3120] text-[#f5be6b] cursor-pointer"
+              >
+                Force Push (--force-with-lease)
+              </button>
+              {repo.tags.length > 0 && repo.remotes.length > 0 && (
+                <>
+                  <div className="my-1 border-t border-[#343744]" />
+                  <button
+                    onClick={() => {
+                      setShowPushMenu(false);
+                      onPushAllTags();
+                    }}
+                    className="w-full px-3 py-1.5 text-left hover:bg-[#323542] text-[#d8dae2] cursor-pointer"
+                  >
+                    Push All Tags ({repo.tags.length})
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
 
         <ToolbarButton
           label="Branch"
