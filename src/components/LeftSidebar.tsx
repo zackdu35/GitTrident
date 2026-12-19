@@ -38,7 +38,10 @@ interface Props {
   onDeleteBranch: (branchName: string) => void;
   onCreateBranchFrom: (baseRef?: string) => void;
   onSelectCommitSha: (sha: string) => void;
+  onPushTag: (tagName: string, remote: string) => void;
+  onCheckoutTag: (tagName: string) => void;
   onDeleteTag: (tagName: string) => void;
+  onDeleteRemoteTag: (tagName: string, remote: string) => void;
   onPopStash: (index: number) => void;
   onApplyStash: (index: number) => void;
   onDropStash: (index: number) => void;
@@ -85,7 +88,10 @@ export const LeftSidebar: React.FC<Props> = ({
   onDeleteBranch,
   onCreateBranchFrom,
   onSelectCommitSha,
+  onPushTag,
+  onCheckoutTag,
   onDeleteTag,
+  onDeleteRemoteTag,
   onPopStash,
   onApplyStash,
   onDropStash,
@@ -339,6 +345,16 @@ export const LeftSidebar: React.FC<Props> = ({
     </>
   );
 
+  const orderedRemotes = useMemo(() => {
+    const list = [...repo.remotes];
+    list.sort((a, b) => {
+      if (a === "origin") return -1;
+      if (b === "origin") return 1;
+      return a.localeCompare(b);
+    });
+    return list;
+  }, [repo.remotes]);
+
   const totalRefs =
     repo.localBranches.length +
     repo.remoteBranches.length +
@@ -573,6 +589,7 @@ export const LeftSidebar: React.FC<Props> = ({
                     });
                   }}
                   className="px-3.5 py-[3.5px] flex items-center gap-1.5 text-[11.5px] text-[#c3c6d1] hover:bg-[#2a2c35] hover:text-white cursor-pointer"
+                  title={`${tag.name}\nClick: Select commit • Right-click: Push / Checkout / Delete`}
                 >
                   <Tag className="w-3 h-3 text-[#d8b342] shrink-0" />
                   <span className="truncate">{tag.name}</span>
@@ -585,9 +602,12 @@ export const LeftSidebar: React.FC<Props> = ({
       {/* Right-Click Context Menu */}
       {contextMenu && (
         <div
-          style={{ top: contextMenu.y, left: contextMenu.x }}
+          style={{
+            top: Math.min(contextMenu.y, window.innerHeight - 220),
+            left: Math.min(contextMenu.x, window.innerWidth - 260),
+          }}
           onClick={(e) => e.stopPropagation()}
-          className="fixed bg-[#252730] border border-[#3d404f] rounded shadow-2xl py-1 w-56 z-50 text-xs"
+          className="fixed bg-[#252730] border border-[#3d404f] rounded shadow-2xl py-1 w-60 z-50 text-xs"
         >
           {contextMenu.kind === "local" && (
             <>
@@ -677,14 +697,51 @@ export const LeftSidebar: React.FC<Props> = ({
           )}
 
           {contextMenu.kind === "tag" && (
-            <MenuBtn
-              danger
-              label={`Delete tag '${contextMenu.name}'`}
-              onClick={() => {
-                onDeleteTag(contextMenu.name);
-                setContextMenu(null);
-              }}
-            />
+            <>
+              {orderedRemotes.length > 0 ? (
+                orderedRemotes.map((rem) => (
+                  <MenuBtn
+                    key={`push-${rem}`}
+                    label={`Push '${contextMenu.name}' to '${rem}'`}
+                    onClick={() => {
+                      onPushTag(contextMenu.name, rem);
+                      setContextMenu(null);
+                    }}
+                  />
+                ))
+              ) : (
+                <div className="px-3 py-1.5 text-[11px] text-[#787c8c] italic">
+                  No remote configured
+                </div>
+              )}
+              <MenuBtn
+                label={`Checkout '${contextMenu.name}' (detached)`}
+                onClick={() => {
+                  onCheckoutTag(contextMenu.name);
+                  setContextMenu(null);
+                }}
+              />
+              <div className="my-1 border-t border-[#343744]" />
+              <MenuBtn
+                danger
+                label={`Delete local tag '${contextMenu.name}'`}
+                onClick={() => {
+                  onDeleteTag(contextMenu.name);
+                  setContextMenu(null);
+                }}
+              />
+              {orderedRemotes.map((rem) => (
+                <MenuBtn
+                  key={`del-rem-${rem}`}
+                  danger
+                  label={`Delete '${contextMenu.name}' on '${rem}'`}
+                  onClick={() => {
+                    onDeleteRemoteTag(contextMenu.name, rem);
+                    setContextMenu(null);
+                  }}
+                />
+              ))}
+            </>
           )}
 
           {contextMenu.kind === "stash" &&

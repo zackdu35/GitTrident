@@ -471,6 +471,27 @@ export const App: React.FC = () => {
           action: () =>
             runAction("Push...", () => api.pushRepo(repo.path, false), "Push succeeded"),
         },
+        ...(repo.remotes.length > 0 && repo.tags.length > 0
+          ? [
+              {
+                id: "push-all-tags",
+                category: "Git",
+                label: `Push All Tags to ${
+                  repo.remotes.includes("origin") ? "origin" : repo.remotes[0]
+                }`,
+                action: () => {
+                  const targetRemote = repo.remotes.includes("origin")
+                    ? "origin"
+                    : repo.remotes[0];
+                  runAction(
+                    `Pushing all tags to ${targetRemote}...`,
+                    () => api.pushAllTags(repo.path, targetRemote),
+                    `Pushed all tags to '${targetRemote}'`
+                  );
+                },
+              },
+            ]
+          : []),
         {
           id: "new-branch",
           category: "Git",
@@ -806,12 +827,40 @@ export const App: React.FC = () => {
               setSelectedFile(null);
               setSelectedNodeId(sha);
             }}
+            onPushTag={(tagName, remote) =>
+              runAction(
+                `Pushing tag '${tagName}' to '${remote}'...`,
+                () => api.pushTag(repo.path, tagName, remote),
+                `Pushed tag '${tagName}' to '${remote}'`
+              )
+            }
+            onCheckoutTag={(tagName) =>
+              runAction(
+                `Checkout tag '${tagName}'...`,
+                () => api.checkoutRef(repo.path, tagName, false),
+                `Detached HEAD at tag '${tagName}'`
+              )
+            }
             onDeleteTag={(tagName) =>
               runAction(
                 "Deleting tag...",
                 () => api.deleteTag(repo.path, tagName),
-                `Deleted tag '${tagName}'`
+                `Deleted local tag '${tagName}'`
               )
+            }
+            onDeleteRemoteTag={(tagName, remote) =>
+              setConfirmDialog({
+                title: `Delete tag '${tagName}' on '${remote}'?`,
+                message: `Tag '${tagName}' will be permanently deleted from remote '${remote}'. Your local tag will remain untouched.`,
+                danger: true,
+                confirmLabel: "Delete Remote Tag",
+                onConfirm: () =>
+                  runAction(
+                    `Deleting tag '${tagName}' on '${remote}'...`,
+                    () => api.deleteRemoteTag(repo.path, tagName, remote),
+                    `Deleted tag '${tagName}' on '${remote}'`
+                  ),
+              })
             }
             onPopStash={(idx) =>
               runAction(
@@ -937,6 +986,13 @@ export const App: React.FC = () => {
                       `Created tag '${tagName}'`
                     ),
                 })
+              }
+              onPushTag={(tagName, remote) =>
+                runAction(
+                  `Pushing tag '${tagName}' to '${remote}'...`,
+                  () => api.pushTag(repo.path, tagName, remote),
+                  `Pushed tag '${tagName}' to '${remote}'`
+                )
               }
               onToast={(m) => showToast(m)}
             />

@@ -45,6 +45,7 @@ interface Props {
   onRevertCommit: (sha: string) => void;
   onResetToCommit: (sha: string, mode: "soft" | "mixed" | "hard") => void;
   onCreateTagAt: (sha: string) => void;
+  onPushTag: (tagName: string, remote: string) => void;
   onToast: (msg: string) => void;
 }
 
@@ -64,6 +65,7 @@ export const CommitGraph: React.FC<Props> = ({
   onRevertCommit,
   onResetToCommit,
   onCreateTagAt,
+  onPushTag,
   onToast,
 }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -480,6 +482,24 @@ export const CommitGraph: React.FC<Props> = ({
               setCtxMenu(null);
             }}
           />
+          {repo.remotes.length > 0 &&
+            ctxMenu.commit.refs
+              .filter((r) => r.kind === "tag")
+              .map((tagRef) => {
+                const defaultRemote = repo.remotes.includes("origin")
+                  ? "origin"
+                  : repo.remotes[0];
+                return (
+                  <CtxItem
+                    key={`push-tag-${tagRef.name}`}
+                    label={`Push tag '${tagRef.name}' to '${defaultRemote}'`}
+                    onClick={() => {
+                      onPushTag(tagRef.name, defaultRemote);
+                      setCtxMenu(null);
+                    }}
+                  />
+                );
+              })}
 
           <div className="my-1 border-t border-[#343744]" />
           <div className="px-3 py-0.5 text-[10px] uppercase tracking-wider text-[#858999]">

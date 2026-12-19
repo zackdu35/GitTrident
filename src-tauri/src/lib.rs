@@ -16,9 +16,11 @@ use crate::git_engine::{
 };
 use crate::git_ops::{
     append_to_gitignore, configure_cli_command, current_head_ref_or_sha, current_head_sha,
-    discard_all_working_changes, discard_working_files, execute_redo, execute_undo,
-    open_file_in_os_default, open_in_terminal, reveal_file_in_file_manager, run_git,
-    run_git_with_github_token, run_git_with_stdin, UndoActionKind, UndoManager, UndoRecord,
+    delete_remote_tag as delete_remote_tag_op, discard_all_working_changes, discard_working_files,
+    execute_redo, execute_undo, open_file_in_os_default, open_in_terminal,
+    push_all_tags_to_remote, push_tag_to_remote, resolve_default_remote,
+    reveal_file_in_file_manager, run_git, run_git_with_github_token, run_git_with_stdin,
+    UndoActionKind, UndoManager, UndoRecord,
 };
 use crate::github::{
     check_github_auth, clone_repository, create_github_pull_request, fetch_github_profile,
@@ -800,6 +802,41 @@ async fn delete_tag(repo_path: String, tag_name: String) -> Result<String, Strin
     run_git(&repo_path, &["tag", "-d", &tag_name]).await
 }
 
+#[tauri::command]
+async fn push_tag(
+    repo_path: String,
+    tag_name: String,
+    remote: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let target_remote = resolve_default_remote(&repo_path, remote.as_deref())?;
+    let tok = resolve_repo_github_token_for_remote(&repo_path, &target_remote, &state).await;
+    push_tag_to_remote(&repo_path, &tag_name, Some(&target_remote), tok.as_deref()).await
+}
+
+#[tauri::command]
+async fn push_all_tags(
+    repo_path: String,
+    remote: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let target_remote = resolve_default_remote(&repo_path, remote.as_deref())?;
+    let tok = resolve_repo_github_token_for_remote(&repo_path, &target_remote, &state).await;
+    push_all_tags_to_remote(&repo_path, Some(&target_remote), tok.as_deref()).await
+}
+
+#[tauri::command]
+async fn delete_remote_tag(
+    repo_path: String,
+    tag_name: String,
+    remote: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let target_remote = resolve_default_remote(&repo_path, remote.as_deref())?;
+    let tok = resolve_repo_github_token_for_remote(&repo_path, &target_remote, &state).await;
+    delete_remote_tag_op(&repo_path, &tag_name, Some(&target_remote), tok.as_deref()).await
+}
+
 // ---------------------------------------------------------------------------
 // Top Action Bar Operations (Fetch / Pull / Push / Stash / Pop / Undo / Redo / Terminal)
 // ---------------------------------------------------------------------------
@@ -812,23 +849,31 @@ fn read_workspace_snapshot(state: &State<'_, AppState>) -> WorkspaceState {
         .unwrap_or_else(|_| load_workspace_state())
 }
 
-fn repo_github_owner(repo_path: &str) -> Option<String> {
+fn repo_github_owner_for_remote(repo_path: &str, remote_name: &str) -> Option<String> {
     let repo = git2::Repository::open(repo_path).ok()?;
-    let remote = repo.find_remote("origin").ok()?;
+    let remote = repo.find_remote(remote_name).ok()?;
     let url = remote.url()?;
     let slug = parse_github_slug(url)?;
     slug.split('/').next().map(|s| s.to_string())
+}
+
+async fn resolve_repo_github_token_for_remote(
+    repo_path: &str,
+    remote_name: &str,
+    state: &State<'_, AppState>,
+) -> Option<String> {
+    let ws = read_workspace_snapshot(state);
+    let owner = repo_github_owner_for_remote(repo_path, remote_name);
+    resolve_github_token_for_context(&ws, owner.as_deref())
+        .await
+        .map(|(tok, _, _)| tok)
 }
 
 async fn resolve_repo_github_token(
     repo_path: &str,
     state: &State<'_, AppState>,
 ) -> Option<String> {
-    let ws = read_workspace_snapshot(state);
-    let owner = repo_github_owner(repo_path);
-    resolve_github_token_for_context(&ws, owner.as_deref())
-        .await
-        .map(|(tok, _, _)| tok)
+    resolve_repo_github_token_for_remote(repo_path, "origin", state).await
 }
 
 #[tauri::command]
@@ -1080,6 +1125,9 @@ pub fn run() {
             reset_to_commit,
             create_tag,
             delete_tag,
+            push_tag,
+            push_all_tags,
+            delete_remote_tag,
             fetch_all,
             pull_repo,
             push_repo,

@@ -148,6 +148,23 @@ export const api = {
     invoke<string>("create_tag", { repoPath, tagName, targetSha }),
   deleteTag: (repoPath: string, tagName: string) =>
     invoke<string>("delete_tag", { repoPath, tagName }),
+  pushTag: (repoPath: string, tagName: string, remote?: string) =>
+    invoke<string>("push_tag", {
+      repoPath,
+      tagName,
+      remote: remote ?? null,
+    }),
+  pushAllTags: (repoPath: string, remote?: string) =>
+    invoke<string>("push_all_tags", {
+      repoPath,
+      remote: remote ?? null,
+    }),
+  deleteRemoteTag: (repoPath: string, tagName: string, remote?: string) =>
+    invoke<string>("delete_remote_tag", {
+      repoPath,
+      tagName,
+      remote: remote ?? null,
+    }),
 
   // Top Action Bar
   fetchAll: (repoPath: string) => invoke<string>("fetch_all", { repoPath }),

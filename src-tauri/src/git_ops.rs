@@ -255,6 +255,79 @@ pub fn current_head_ref_or_sha(repo_path: &str) -> Option<String> {
     head.peel_to_commit().ok().map(|c| c.id().to_string())
 }
 
+pub fn resolve_default_remote(repo_path: &str, preferred: Option<&str>) -> Result<String, String> {
+    if let Some(rem) = preferred.map(str::trim).filter(|s| !s.is_empty()) {
+        return Ok(rem.to_string());
+    }
+    let repo = Repository::open(repo_path)
+        .map_err(|e| format!("Failed to open repository: {e}"))?;
+    let remotes = repo
+        .remotes()
+        .map_err(|e| format!("Failed to list remotes: {e}"))?;
+    let names: Vec<String> = remotes.iter().flatten().map(|s| s.to_string()).collect();
+    if names.iter().any(|n| n == "origin") {
+        Ok("origin".to_string())
+    } else if let Some(first) = names.into_iter().next() {
+        Ok(first)
+    } else {
+        Err("No remote configured for this repository.".to_string())
+    }
+}
+
+pub async fn push_tag_to_remote(
+    repo_path: &str,
+    tag_name: &str,
+    remote: Option<&str>,
+    github_token: Option<&str>,
+) -> Result<String, String> {
+    let clean = tag_name.trim();
+    if clean.is_empty() {
+        return Err("Tag name cannot be empty.".to_string());
+    }
+    let target_remote = resolve_default_remote(repo_path, remote)?;
+    let refspec = format!("refs/tags/{clean}");
+    run_git_with_github_token(
+        repo_path,
+        &["push", &target_remote, &refspec],
+        github_token,
+    )
+    .await
+}
+
+pub async fn push_all_tags_to_remote(
+    repo_path: &str,
+    remote: Option<&str>,
+    github_token: Option<&str>,
+) -> Result<String, String> {
+    let target_remote = resolve_default_remote(repo_path, remote)?;
+    run_git_with_github_token(
+        repo_path,
+        &["push", &target_remote, "--tags"],
+        github_token,
+    )
+    .await
+}
+
+pub async fn delete_remote_tag(
+    repo_path: &str,
+    tag_name: &str,
+    remote: Option<&str>,
+    github_token: Option<&str>,
+) -> Result<String, String> {
+    let clean = tag_name.trim();
+    if clean.is_empty() {
+        return Err("Tag name cannot be empty.".to_string());
+    }
+    let target_remote = resolve_default_remote(repo_path, remote)?;
+    let refspec = format!(":refs/tags/{clean}");
+    run_git_with_github_token(
+        repo_path,
+        &["push", &target_remote, &refspec],
+        github_token,
+    )
+    .await
+}
+
 pub async fn execute_undo(repo_path: &str, manager: &UndoManager) -> Result<String, String> {
     let record = manager
         .pop_undo(repo_path)
@@ -783,5 +856,74 @@ mod tests {
 
         let content = fs::read_to_string(repo.path.join(".gitignore")).unwrap();
         assert_eq!(content, "docs/secret.docx\nbuild/output.log\n");
+    }
+
+    #[tokio::test]
+    async fn test_push_single_tag_push_all_tags_and_delete_remote_tag() {
+        let repo = TempOpsRepo::new().await;
+        let p = repo.path_str();
+
+        // Create a local bare repository to act as `origin`
+        let bare_dir =
+            std::env::temp_dir().join(format!("git_trident_bare_remote_{}", Uuid::new_v4()));
+        fs::create_dir_all(&bare_dir).unwrap();
+        let bare_str = bare_dir.to_string_lossy().to_string();
+        run_git(&bare_str, &["init", "--bare"]).await.unwrap();
+
+        repo.write("README.md", "# Release Test\n");
+        run_git(&p, &["add", "README.md"]).await.unwrap();
+        run_git(&p, &["commit", "-m", "Initial commit"]).await.unwrap();
+        run_git(&p, &["remote", "add", "origin", &bare_str])
+            .await
+            .unwrap();
+
+        // Create two local tags AND a branch matching the first tag name to test refs/tags/ disambiguation
+        run_git(&p, &["tag", "Release-1.0.0"]).await.unwrap();
+        run_git(&p, &["branch", "Release-1.0.0"]).await.unwrap();
+        run_git(&p, &["tag", "-a", "Release-1.1.0", "-m", "Annotated release"])
+            .await
+            .unwrap();
+
+        // 1. Push only Release-1.0.0
+        push_tag_to_remote(&p, "Release-1.0.0", Some("origin"), None)
+            .await
+            .expect("push single tag should succeed");
+
+        let bare_tags_after_single = run_git(&bare_str, &["tag", "--list"]).await.unwrap();
+        assert_eq!(bare_tags_after_single.trim(), "Release-1.0.0");
+
+        // 2. Push all tags using default remote resolution
+        push_all_tags_to_remote(&p, None, None)
+            .await
+            .expect("push all tags should succeed");
+
+        let bare_tags_after_all = run_git(&bare_str, &["tag", "--list"]).await.unwrap();
+        let mut list: Vec<&str> = bare_tags_after_all.lines().collect();
+        list.sort();
+        assert_eq!(list, vec!["Release-1.0.0", "Release-1.1.0"]);
+
+        // 3. Delete Release-1.0.0 from remote
+        delete_remote_tag(&p, "Release-1.0.0", Some("origin"), None)
+            .await
+            .expect("delete remote tag should succeed");
+
+        let bare_tags_after_delete = run_git(&bare_str, &["tag", "--list"]).await.unwrap();
+        assert_eq!(bare_tags_after_delete.trim(), "Release-1.1.0");
+
+        let _ = fs::remove_dir_all(&bare_dir);
+    }
+
+    #[tokio::test]
+    async fn test_push_tag_validation_and_missing_remote_errors() {
+        let repo = TempOpsRepo::new().await;
+        let p = repo.path_str();
+
+        let empty_err = push_tag_to_remote(&p, "   ", None, None).await.unwrap_err();
+        assert!(empty_err.contains("cannot be empty"));
+
+        let no_remote_err = push_tag_to_remote(&p, "v1.0.0", None, None)
+            .await
+            .unwrap_err();
+        assert!(no_remote_err.contains("No remote configured"));
     }
 }
